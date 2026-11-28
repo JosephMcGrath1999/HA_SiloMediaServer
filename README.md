@@ -2,6 +2,10 @@
 
 Home Assistant integration for [Silo Media Server](https://github.com/Silo-Server/silo-server).
 
+<p align="center">
+  <img src="custom_components/silo/icon.png" alt="Silo logo" width="160">
+</p>
+
 ![HACS Custom Repository](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Custom%20Integration-41BDF5.svg)
 
