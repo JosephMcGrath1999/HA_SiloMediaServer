@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import asyncio
+from importlib.util import find_spec
 import sys
 import types
 import unittest
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
 
 workspace = Path(__file__).resolve().parents[1]
@@ -18,32 +21,118 @@ from custom_components.silo.api import SiloApiClient, SiloApiError
 
 
 class FakeResponse:
-    status = 200
-
-    def __init__(self, body):
+    def __init__(self, body, *, status=200, headers=None):
         self.body = body
+        self.status = status
+        self.headers = headers or {}
+        self.session = None
 
     async def __aenter__(self):
+        if self.session is not None:
+            self.session.active += 1
+            self.session.maximum_active = max(
+                self.session.maximum_active,
+                self.session.active,
+            )
+            if self.session.yield_on_enter:
+                await asyncio.sleep(0)
         return self
 
     async def __aexit__(self, exc_type, exc_value, traceback):
+        if self.session is not None:
+            self.session.active -= 1
         return exc_type is None and exc_value is None and traceback is None
 
     async def json(self):
         return self.body
+
+    async def text(self):
+        return str(self.body)
 
 
 class FakeSession:
     def __init__(self, body):
         self.bodies = body if isinstance(body, list) else [body]
         self.calls = []
+        self.active = 0
+        self.maximum_active = 0
+        self.yield_on_enter = False
 
     def request(self, method, url, **kwargs):
         self.calls.append((method, url, kwargs))
-        return FakeResponse(self.bodies.pop(0))
+        body = self.bodies.pop(0)
+        response = body if isinstance(body, FakeResponse) else FakeResponse(body)
+        response.session = self
+        return response
 
 
 class SiloApiTests(unittest.IsolatedAsyncioTestCase):
+    async def test_rate_limit_retries_after_server_delay(self):
+        session = FakeSession(
+            [
+                FakeResponse(
+                    {"detail": "rate limited"},
+                    status=429,
+                    headers={"Retry-After": "2"},
+                ),
+                {"ok": True},
+            ]
+        )
+        api = SiloApiClient(session, "https://silo.invalid", "secret")
+        clock = [100.0]
+
+        async def advance_time(delay):
+            clock[0] += delay
+
+        with patch(
+            "custom_components.silo.api.asyncio.sleep",
+            new_callable=AsyncMock,
+        ) as sleep:
+            sleep.side_effect = advance_time
+            with patch(
+                "custom_components.silo.api.monotonic",
+                side_effect=lambda: clock[0],
+            ):
+                response = await api.request("GET", "/api/v2/account/me")
+
+        self.assertEqual(response, {"ok": True})
+        self.assertEqual(len(session.calls), 2)
+        sleep.assert_awaited_once_with(2.0)
+
+    async def test_requests_are_limited_to_three_concurrently(self):
+        session = FakeSession([{"ok": True} for _ in range(8)])
+        session.yield_on_enter = True
+        api = SiloApiClient(session, "https://silo.invalid", "secret")
+
+        await asyncio.gather(
+            *(api.request("GET", f"/api/v2/resource/{index}") for index in range(8))
+        )
+
+        self.assertLessEqual(session.maximum_active, 3)
+
+    async def test_rate_limit_error_is_preserved_after_retry(self):
+        session = FakeSession(
+            [
+                FakeResponse(
+                    {"detail": "rate limited"},
+                    status=429,
+                    headers={"Retry-After": "0"},
+                ),
+                FakeResponse(
+                    {"detail": "still rate limited"},
+                    status=429,
+                    headers={"Retry-After": "0"},
+                ),
+            ]
+        )
+        api = SiloApiClient(session, "https://silo.invalid", "secret")
+
+        with self.assertRaises(SiloApiError) as context:
+            await api.request("GET", "/api/v2/account/me")
+
+        self.assertEqual(context.exception.status_code, 429)
+        self.assertEqual(len(session.calls), 2)
+
     async def test_catalog_page_reuses_catalog_endpoint_and_filters(self):
         session = FakeSession({"items": [{"title": "Heat"}], "total": 7})
         api = SiloApiClient(session, "https://silo.invalid/", "secret", "profile")

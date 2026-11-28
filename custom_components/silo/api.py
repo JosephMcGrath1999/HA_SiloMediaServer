@@ -1,9 +1,17 @@
 from __future__ import annotations
 
+import asyncio
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from time import monotonic
 from typing import Any
 from urllib.parse import quote
 
 from aiohttp import ClientSession
+
+_MAX_CONCURRENT_REQUESTS = 3
+_RATE_LIMIT_RETRIES = 1
+_DEFAULT_RETRY_AFTER = 1.0
 
 
 class SiloApiError(Exception):
@@ -32,6 +40,39 @@ class SiloApiClient:
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
         self._profile_id = profile_id
+        self._request_semaphore = asyncio.Semaphore(_MAX_CONCURRENT_REQUESTS)
+        self._rate_limit_lock = asyncio.Lock()
+        self._rate_limit_until = 0.0
+
+    @staticmethod
+    def _retry_after_seconds(value: str | None) -> float:
+        if value is None:
+            return _DEFAULT_RETRY_AFTER
+        try:
+            return max(0.0, float(value))
+        except ValueError:
+            try:
+                retry_at = parsedate_to_datetime(value)
+            except (TypeError, ValueError, OverflowError):
+                return _DEFAULT_RETRY_AFTER
+            if retry_at.tzinfo is None:
+                retry_at = retry_at.replace(tzinfo=timezone.utc)
+            return max(0.0, (retry_at - datetime.now(timezone.utc)).total_seconds())
+
+    async def _wait_for_rate_limit(self) -> None:
+        while True:
+            async with self._rate_limit_lock:
+                delay = self._rate_limit_until - monotonic()
+            if delay <= 0:
+                return
+            await asyncio.sleep(delay)
+
+    async def _set_rate_limit(self, delay: float) -> None:
+        async with self._rate_limit_lock:
+            self._rate_limit_until = max(
+                self._rate_limit_until,
+                monotonic() + delay,
+            )
 
     @staticmethod
     def _next_cursor(report: dict[str, Any], label: str) -> str | None:
@@ -66,25 +107,39 @@ class SiloApiClient:
         if include_profile and self._profile_id is not None:
             headers["X-Profile-Id"] = self._profile_id
         try:
-            async with self._session.request(
-                method,
-                f"{self._base_url}{path}",
-                headers=headers,
-                params=params,
-                json=json,
-                timeout=15,
-            ) as response:
-                if response.status in (401, 403):
-                    raise SiloAuthError(f"Authentication rejected: HTTP {response.status}")
-                if response.status >= 400:
-                    text = await response.text()
-                    raise SiloApiError(
-                        f"Silo API HTTP {response.status}: {text[:500]}",
-                        status_code=response.status,
-                    )
-                if response.status == 204:
-                    return None
-                return await response.json()
+            for attempt in range(_RATE_LIMIT_RETRIES + 1):
+                await self._wait_for_rate_limit()
+                async with self._request_semaphore:
+                    await self._wait_for_rate_limit()
+                    async with self._session.request(
+                        method,
+                        f"{self._base_url}{path}",
+                        headers=headers,
+                        params=params,
+                        json=json,
+                        timeout=15,
+                    ) as response:
+                        if response.status == 429:
+                            await self._set_rate_limit(
+                                self._retry_after_seconds(
+                                    response.headers.get("Retry-After")
+                                )
+                            )
+                            if attempt < _RATE_LIMIT_RETRIES:
+                                continue
+                        if response.status in (401, 403):
+                            raise SiloAuthError(
+                                f"Authentication rejected: HTTP {response.status}"
+                            )
+                        if response.status >= 400:
+                            text = await response.text()
+                            raise SiloApiError(
+                                f"Silo API HTTP {response.status}: {text[:500]}",
+                                status_code=response.status,
+                            )
+                        if response.status == 204:
+                            return None
+                        return await response.json()
         except SiloApiError:
             raise
         except Exception as err:

@@ -177,7 +177,9 @@ class SiloDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         try:
             devices = await self.api.get_devices()
-        except SiloApiError:
+        except SiloApiError as err:
+            if err.status_code == 429:
+                raise UpdateFailed(str(err)) from err
             devices = {"items": [], "authorized": False}
 
         return {
