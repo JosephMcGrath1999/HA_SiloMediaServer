@@ -1,0 +1,45 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Silo",
+        "description": "Enter the URL and API key for your Silo server.",
+        "data": {
+          "url": "Server URL",
+          "api_key": "API key"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate Silo",
+        "description": "Enter a valid Silo server URL and API key.",
+        "data": {
+          "url": "Server URL",
+          "api_key": "API key"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Unable to connect to Silo.",
+      "invalid_auth": "The API key was rejected.",
+      "invalid_url": "Enter a valid HTTP or HTTPS server URL."
+    },
+    "abort": {
+      "already_configured": "This Silo server is already configured.",
+      "reauth_successful": "Reauthentication succeeded."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Silo options",
+        "data": {
+          "scan_interval": "Update interval (seconds)",
+          "enable_calendar": "Enable calendar",
+          "enable_release_notifications": "Enable release notifications",
+          "enable_extended_diagnostics": "Enable extended diagnostics",
+          "enable_advanced_playback": "Enable advanced playback monitoring"
+        }
+      }
+    }
+  }
+}
