@@ -3,7 +3,7 @@
 Home Assistant integration for [Silo Media Server](https://github.com/Silo-Server/silo-server).
 
 <p align="center">
-  <img src="custom_components/silo/icon.png" alt="Silo logo" width="160">
+  <img src="custom_components/silo/brand/icon.png" alt="Silo logo" width="160">
 </p>
 
 ![HACS Custom Repository](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)
@@ -17,6 +17,8 @@ server, library, registered devices, and playback activity from a single integra
 The integration uses Silo's native `/api/v2` API with API-key authentication and
 async `aiohttp` requests. It also uses Home Assistant's config and options flows,
 data update coordinator, device registry, entity registry, and reauthentication.
+Its logo is bundled in the Home Assistant custom-integration brand directory and
+is displayed by Home Assistant 2026.3 and newer.
 
 ## Current features
 
