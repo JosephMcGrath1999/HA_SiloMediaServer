@@ -15,6 +15,7 @@ from .const import (
     CONF_URL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    OPTION_ENABLE_CALENDAR,
     OPTION_SCAN_INTERVAL,
 )
 from .coordinator import SiloDataUpdateCoordinator
@@ -42,6 +43,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass,
         api,
         timedelta(seconds=interval),
+        entry.options.get(OPTION_ENABLE_CALENDAR, True),
     )
     try:
         await coordinator.async_config_entry_first_refresh()

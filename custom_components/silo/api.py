@@ -94,18 +94,100 @@ class SiloApiClient:
             return {"items": [], "authorized": False}
 
     async def get_catalog_count(self, media_type: str) -> int:
-        response = await self.request(
-            "GET",
-            "/api/v2/catalog",
-            params={"type": media_type, "limit": 1},
-        )
-        if not isinstance(response, dict):
-            raise SiloApiError("Silo catalog response is not an object")
-
+        response = await self.get_catalog_page(media_type=media_type)
         total = response.get("total")
         if not isinstance(total, int) or isinstance(total, bool) or total < 0:
             raise SiloApiError("Silo catalog response has an invalid total")
         return total
+
+    async def get_catalog_page(
+        self,
+        *,
+        media_type: str | None = None,
+        library_id: str | None = None,
+        limit: int = 1,
+        sort: str | None = None,
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {"limit": limit}
+        if media_type is not None:
+            params["type"] = media_type
+        if library_id is not None:
+            params["library_id"] = library_id
+        if sort is not None:
+            params["sort"] = sort
+
+        response = await self.request("GET", "/api/v2/catalog", params=params)
+        if not isinstance(response, dict):
+            raise SiloApiError("Silo catalog response is not an object")
+        total = response.get("total")
+        if not isinstance(total, int) or isinstance(total, bool) or total < 0:
+            raise SiloApiError("Silo catalog response has an invalid total")
+        if not isinstance(response.get("items"), list):
+            raise SiloApiError("Silo catalog response has no items list")
+        return response
+
+    async def get_personal_list_count(self, source: str) -> int:
+        if source not in ("favorites", "watchlist"):
+            raise ValueError("Unsupported personal catalog source")
+        response = await self.request(
+            "POST",
+            "/api/v2/catalog/query",
+            json={"source": source, "limit": 1},
+        )
+        if not isinstance(response, dict):
+            raise SiloApiError("Silo catalog query response is not an object")
+        total = response.get("total")
+        if not isinstance(total, int) or isinstance(total, bool) or total < 0:
+            raise SiloApiError("Silo catalog query response has an invalid total")
+        return total
+
+    async def get_calendar(
+        self,
+        start: str,
+        end: str,
+        timezone: str,
+    ) -> dict[str, Any]:
+        response = await self.request(
+            "GET",
+            "/api/v2/calendar",
+            params={"start": start, "end": end, "timezone": timezone},
+        )
+        if not isinstance(response, dict) or not isinstance(
+            response.get("events"), list
+        ):
+            raise SiloApiError("Silo calendar response has no events list")
+        return response
+
+    async def get_catalog_filters(self) -> dict[str, Any]:
+        response = await self.request("GET", "/api/v2/catalog/filters")
+        if not isinstance(response, dict):
+            raise SiloApiError("Silo catalog filters response is not an object")
+        return response
+
+    async def get_library_realtime_monitoring(self) -> dict[str, Any]:
+        try:
+            response = await self.request(
+                "GET",
+                "/api/v2/libraries/realtime-monitoring",
+            )
+        except SiloAuthError:
+            return {"libraries": [], "authorized": False}
+        if (
+            not isinstance(response, dict)
+            or type(response.get("server_enabled")) is not bool
+            or not isinstance(response.get("libraries"), list)
+            or any(
+                not isinstance(library, dict)
+                or not isinstance(library.get("library_id"), (str, int))
+                or isinstance(library.get("library_id"), bool)
+                or not isinstance(library.get("state"), str)
+                for library in response["libraries"]
+            )
+        ):
+            raise SiloApiError(
+                "Silo realtime monitoring response has invalid server or library status"
+            )
+        return {**response, "authorized": True}
 
     async def get_sessions(self) -> dict[str, Any]:
         try:

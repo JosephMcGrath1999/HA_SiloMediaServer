@@ -27,19 +27,33 @@ is displayed by Home Assistant 2026.3 and newer.
 - Configurable polling interval
 - Server availability binary sensor
 - Movie and TV-series catalog and library count sensors
-- Active playback-session count
+- Episode and per-library item counts
+- Active playback-session count, playback state, session details, and stream
+  progress
+- Last-added movie, series, episode, and media title, with the latest five
+  additions as attributes
+- Watchlist and favourites counts
+- Server realtime-monitoring enabled binary sensor and per-library monitoring
+  status sensors
+- Per-library enabled and configured realtime-monitoring binary sensors
+- Enabled/disabled library totals, highest available resolution, and last
+  completed scan timestamps
+- API response time and last successful API update
+- Optional upcoming movie and episode calendar sensors with release attributes
 - Library discovery
+- Native Home Assistant Media browser for movies, TV shows, collections, and
+  recently added content, including artwork and paginated catalog browsing
+- Media Source search for movies and TV shows on Home Assistant versions that
+  support native Media Source search
 - Session and device endpoint discovery
 - Device and library entities in the Home Assistant device registry
-- Optional feature flags prepared for calendar, notifications, diagnostics,
-  and advanced playback monitoring
+- Optional feature flags for calendar, notifications, diagnostics, and advanced
+  playback monitoring
 
 ## Planned features
 
-- Calendar and upcoming release entities
 - Release notifications
 - Registered Silo device-to-HASS entity mapping
-- Playback session details and progress
 - Realtime playback lifecycle events
 - Media-player playback controls
 - Initiating playback on compatible Silo clients
@@ -119,6 +133,13 @@ It does not prove that every destination device can receive and execute that pla
 The integration therefore does not claim universal support for Android TV,
 Chromecast, browsers, or other devices. Playback initiation and control will remain
 capability-gated until a complete compatible client delivery flow is verified.
+
+The native Media browser is browse-only for now. This integration does not yet
+have a playback manager or Home Assistant player-to-Silo device capability
+mapping, so catalog entries are not marked playable and media resolution fails
+explicitly rather than creating a Silo session that may not be playable on the
+selected destination. Artwork uses the short-lived URLs returned by Silo; the
+integration API key is never added to an image URL.
 
 ## Development status
 

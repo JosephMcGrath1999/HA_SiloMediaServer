@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -16,7 +18,55 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator: SiloDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
-    async_add_entities([SiloServerAvailableBinarySensor(coordinator, entry)])
+    entities: list[BinarySensorEntity] = [
+        SiloServerAvailableBinarySensor(coordinator, entry),
+        SiloPlaybackBinarySensor(coordinator, entry, "active"),
+        SiloPlaybackBinarySensor(coordinator, entry, "paused"),
+        SiloRealtimeMonitoringBinarySensor(coordinator, entry),
+    ]
+    library_ids: set[str] = set()
+    libraries = coordinator.data.get("libraries", {}).get("items", [])
+    if isinstance(libraries, list):
+        for library in libraries:
+            if isinstance(library, dict) and library.get("id") is not None:
+                library_ids.add(str(library["id"]))
+                entities.extend(
+                    (
+                        SiloLibraryBinarySensor(
+                            coordinator, entry, library, "enabled"
+                        ),
+                        SiloLibraryBinarySensor(
+                            coordinator, entry, library, "realtime_monitoring"
+                        ),
+                    )
+                )
+    async_add_entities(entities)
+
+    def add_new_libraries() -> None:
+        current = coordinator.data.get("libraries", {}).get("items", [])
+        if not isinstance(current, list):
+            return
+        new_entities: list[BinarySensorEntity] = []
+        for library in current:
+            if (
+                not isinstance(library, dict)
+                or library.get("id") is None
+                or str(library["id"]) in library_ids
+            ):
+                continue
+            library_ids.add(str(library["id"]))
+            new_entities.extend(
+                (
+                    SiloLibraryBinarySensor(coordinator, entry, library, "enabled"),
+                    SiloLibraryBinarySensor(
+                        coordinator, entry, library, "realtime_monitoring"
+                    ),
+                )
+            )
+        if new_entities:
+            async_add_entities(new_entities)
+
+    entry.async_on_unload(coordinator.async_add_listener(add_new_libraries))
 
 
 class SiloServerAvailableBinarySensor(
@@ -32,7 +82,7 @@ class SiloServerAvailableBinarySensor(
         entry: ConfigEntry,
     ) -> None:
         super().__init__(coordinator)
-        self._attr_name = "Server Available"
+        self._attr_name = "Server Online"
         self._attr_unique_id = f"{entry.entry_id}_server_available"
         self._attr_device_info = {
             "identifiers": {(DOMAIN, entry.entry_id)},
@@ -44,3 +94,139 @@ class SiloServerAvailableBinarySensor(
     @property
     def is_on(self) -> bool:
         return self.coordinator.last_update_success
+
+
+class SiloPlaybackBinarySensor(
+    CoordinatorEntity[SiloDataUpdateCoordinator],
+    BinarySensorEntity,
+):
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: SiloDataUpdateCoordinator,
+        entry: ConfigEntry,
+        metric: str,
+    ) -> None:
+        super().__init__(coordinator)
+        self.metric = metric
+        self._attr_name = (
+            "Playback Active" if metric == "active" else "Playback Paused"
+        )
+        self._attr_unique_id = f"{entry.entry_id}_playback_{metric}"
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, entry.entry_id)},
+            "name": "Silo Media Server",
+            "manufacturer": "Silo",
+            "configuration_url": coordinator.api.base_url,
+        }
+
+    @property
+    def available(self) -> bool:
+        return (
+            super().available
+            and self.coordinator.data.get("sessions", {}).get("authorized", True)
+        )
+
+    @property
+    def is_on(self) -> bool:
+        sessions = self.coordinator.data.get("sessions", {}).get("items", [])
+        if not isinstance(sessions, list):
+            return False
+        if self.metric == "active":
+            return bool(sessions)
+        return any(
+            isinstance(session, dict) and session.get("is_paused") is True
+            for session in sessions
+        )
+
+
+class SiloRealtimeMonitoringBinarySensor(
+    CoordinatorEntity[SiloDataUpdateCoordinator],
+    BinarySensorEntity,
+):
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: SiloDataUpdateCoordinator,
+        entry: ConfigEntry,
+    ) -> None:
+        super().__init__(coordinator)
+        self._attr_name = "Realtime Monitoring Enabled"
+        self._attr_unique_id = f"{entry.entry_id}_realtime_monitoring_active"
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, entry.entry_id)},
+            "name": "Silo Media Server",
+            "manufacturer": "Silo",
+            "configuration_url": coordinator.api.base_url,
+        }
+
+    @property
+    def available(self) -> bool:
+        report = self.coordinator.data.get("realtime_monitoring", {})
+        return (
+            super().available
+            and isinstance(report, dict)
+            and report.get("authorized") is True
+            and isinstance(report.get("server_enabled"), bool)
+        )
+
+    @property
+    def is_on(self) -> bool:
+        report = self.coordinator.data.get("realtime_monitoring", {})
+        return isinstance(report, dict) and report.get("server_enabled") is True
+
+
+class SiloLibraryBinarySensor(
+    CoordinatorEntity[SiloDataUpdateCoordinator],
+    BinarySensorEntity,
+):
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: SiloDataUpdateCoordinator,
+        entry: ConfigEntry,
+        library: dict[str, Any],
+        metric: str,
+    ) -> None:
+        super().__init__(coordinator)
+        self.library_id = str(library["id"])
+        self.metric = metric
+        label = (
+            "Enabled"
+            if metric == "enabled"
+            else "Realtime Monitoring Enabled"
+        )
+        self._attr_name = f"{library.get('name', 'Library')} {label}"
+        self._attr_unique_id = f"{entry.entry_id}_library_{self.library_id}_{metric}"
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, entry.entry_id)},
+            "name": "Silo Media Server",
+            "manufacturer": "Silo",
+            "configuration_url": coordinator.api.base_url,
+        }
+
+    def _library(self) -> dict[str, Any] | None:
+        libraries = self.coordinator.data.get("libraries", {}).get("items", [])
+        if not isinstance(libraries, list):
+            return None
+        return next(
+            (
+                library
+                for library in libraries
+                if isinstance(library, dict)
+                and str(library.get("id")) == self.library_id
+            ),
+            None,
+        )
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._library() is not None
+
+    @property
+    def is_on(self) -> bool:
+        library = self._library()
+        return bool(library and library.get(self.metric) is True)
