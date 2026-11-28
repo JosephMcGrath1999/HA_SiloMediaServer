@@ -23,6 +23,14 @@
           "url": "Server URL",
           "api_key": "API key"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Silo",
+        "description": "Update the server URL and API key, then select a profile.",
+        "data": {
+          "url": "Server URL",
+          "api_key": "API key"
+        }
       }
     },
     "error": {

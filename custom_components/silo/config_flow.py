@@ -40,6 +40,7 @@ class SiloConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._profile_options: dict[str, str] = {}
         self._profile_default: str | None = None
         self._reauth_entry: config_entries.ConfigEntry | None = None
+        self._reconfigure_entry: config_entries.ConfigEntry | None = None
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None):
         errors: dict[str, str] = {}
@@ -93,6 +94,8 @@ class SiloConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if not self._profile_options:
             if self._reauth_entry is not None:
                 return self._show_reauth_form({"base": "no_profiles"})
+            if self._reconfigure_entry is not None:
+                return self._show_reconfigure_form({"base": "no_profiles"})
             return self._show_user_form({"base": "no_profiles"})
         if len(self._profile_options) == 1:
             profile_id = next(iter(self._profile_options))
@@ -143,6 +146,8 @@ class SiloConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     def _show_setup_error(self, error: str):
         if self._reauth_entry is not None:
             return self._show_reauth_form({"base": error})
+        if self._reconfigure_entry is not None:
+            return self._show_reconfigure_form({"base": error})
         return self._show_user_form({"base": error})
 
     async def async_step_reauth(self, entry_data: dict[str, Any]):
@@ -169,6 +174,53 @@ class SiloConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors["base"] = "invalid_url"
 
         return self._show_reauth_form(errors, entry)
+
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None):
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            try:
+                url = normalize_url(user_input[CONF_URL])
+                api_key = user_input[CONF_API_KEY].strip()
+                self._pending_config = {CONF_URL: url, CONF_API_KEY: api_key}
+                self._reconfigure_entry = entry
+                self._reauth_entry = None
+                return await self._async_discover_profiles()
+            except SiloAuthError:
+                errors["base"] = "invalid_auth"
+            except SiloConnectionError:
+                errors["base"] = "cannot_connect"
+            except SiloApiError:
+                errors["base"] = "api_error"
+            except vol.Invalid:
+                errors["base"] = "invalid_url"
+        else:
+            self._pending_config = {
+                CONF_URL: entry.data[CONF_URL],
+                CONF_API_KEY: entry.data[CONF_API_KEY],
+            }
+            self._reconfigure_entry = entry
+
+        return self._show_reconfigure_form(errors, entry)
+
+    def _show_reconfigure_form(
+        self,
+        errors: dict[str, str],
+        entry: config_entries.ConfigEntry | None = None,
+    ):
+        entry = entry or self._reconfigure_entry
+        data = self._pending_config or (entry.data if entry else {})
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_URL, default=data.get(CONF_URL, "")): str,
+                    vol.Required(CONF_API_KEY, default=data.get(CONF_API_KEY, "")): str,
+                }
+            ),
+            errors=errors,
+        )
 
     def _show_reauth_form(
         self,
@@ -199,6 +251,11 @@ class SiloConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if self._reauth_entry is not None:
             return self.async_update_reload_and_abort(
                 self._reauth_entry,
+                data={**self._pending_config, CONF_PROFILE_ID: profile_id},
+            )
+        if self._reconfigure_entry is not None:
+            return self.async_update_reload_and_abort(
+                self._reconfigure_entry,
                 data={**self._pending_config, CONF_PROFILE_ID: profile_id},
             )
         title = account.get("display_name") or account.get("username") or "Silo"
