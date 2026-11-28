@@ -937,7 +937,7 @@ class SiloEnabledLibraryCountSensor(SiloBaseSensor):
     ) -> None:
         key = "enabled_libraries" if enabled else "disabled_libraries"
         super().__init__(coordinator, entry, key)
-        self.enabled = enabled
+        self._enabled = enabled
         self._attr_name = "Enabled Libraries" if enabled else "Disabled Libraries"
         self._attr_native_unit_of_measurement = "libraries"
         self._attr_state_class = SensorStateClass.MEASUREMENT
@@ -948,7 +948,7 @@ class SiloEnabledLibraryCountSensor(SiloBaseSensor):
         if not isinstance(libraries, list):
             return 0
         return sum(
-            library.get("enabled") is self.enabled
+            library.get("enabled") is self._enabled
             for library in libraries
             if isinstance(library, dict)
         )
