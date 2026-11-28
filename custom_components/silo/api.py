@@ -18,10 +18,17 @@ class SiloConnectionError(SiloApiError):
 
 
 class SiloApiClient:
-    def __init__(self, session: ClientSession, base_url: str, api_key: str) -> None:
+    def __init__(
+        self,
+        session: ClientSession,
+        base_url: str,
+        api_key: str,
+        profile_id: str | None = None,
+    ) -> None:
         self._session = session
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
+        self._profile_id = profile_id
 
     @property
     def base_url(self) -> str:
@@ -34,8 +41,11 @@ class SiloApiClient:
         *,
         params: dict[str, Any] | None = None,
         json: dict[str, Any] | None = None,
+        include_profile: bool = True,
     ) -> Any:
         headers = {"Authorization": f"Bearer {self._api_key}"}
+        if include_profile and self._profile_id is not None:
+            headers["X-Profile-Id"] = self._profile_id
         try:
             async with self._session.request(
                 method,
@@ -60,6 +70,16 @@ class SiloApiClient:
 
     async def validate_connection(self) -> dict[str, Any]:
         return await self.request("GET", "/api/v2/account/me")
+
+    async def get_profiles(self) -> dict[str, Any]:
+        response = await self.request(
+            "GET",
+            "/api/v2/profiles",
+            include_profile=False,
+        )
+        if not isinstance(response, dict):
+            raise SiloApiError("Silo profiles response is not an object")
+        return response
 
     async def get_admin_capabilities(self) -> dict[str, Any]:
         try:

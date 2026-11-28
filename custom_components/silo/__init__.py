@@ -11,6 +11,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import SiloApiClient, SiloApiError, SiloAuthError
 from .const import (
     CONF_API_KEY,
+    CONF_PROFILE_ID,
     CONF_URL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
@@ -22,6 +23,11 @@ PLATFORMS = ["sensor", "binary_sensor"]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    if not entry.data.get(CONF_PROFILE_ID):
+        raise ConfigEntryAuthFailed(
+            "A Silo profile must be selected before the integration can connect."
+        )
+
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN]["logger"] = logging.getLogger(__package__)
 
@@ -29,6 +35,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async_get_clientsession(hass),
         entry.data[CONF_URL],
         entry.data[CONF_API_KEY],
+        entry.data.get(CONF_PROFILE_ID),
     )
     interval = entry.options.get(OPTION_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
     coordinator = SiloDataUpdateCoordinator(

@@ -2,6 +2,7 @@ DOMAIN = "silo"
 
 CONF_URL = "url"
 CONF_API_KEY = "api_key"
+CONF_PROFILE_ID = "profile_id"
 
 DEFAULT_SCAN_INTERVAL = 30
 MIN_SCAN_INTERVAL = 10

@@ -84,12 +84,16 @@ Enter:
 
 - Your Silo server URL, including `http://` or `https://`
 - Your Silo API key
+- The Silo profile to use when prompted (selected automatically when the key
+  can access only one profile)
 
 You can update the API key and server URL through reauthentication. The integration
 also provides an options flow for polling and optional feature settings.
 
 API keys begin with `sa_` and act as the account or profile that owns them.
-Keys have the same role and scope restrictions as that account.
+Keys have the same role and scope restrictions as that account. The integration
+discovers profiles through `/api/v2/profiles` and sends the selected profile ID
+in `X-Profile-Id` on subsequent requests.
 
 ## Supported API areas
 
