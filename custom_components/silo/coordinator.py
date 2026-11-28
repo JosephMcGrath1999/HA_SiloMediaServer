@@ -30,6 +30,10 @@ class SiloDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         try:
             account = await self.api.request("GET", "/api/v2/account/me")
             libraries = await self.api.get_libraries()
+            catalog_counts = {
+                "movie": await self.api.get_catalog_count("movie"),
+                "series": await self.api.get_catalog_count("series"),
+            }
             sessions = await self.api.get_sessions()
         except SiloAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
@@ -44,6 +48,7 @@ class SiloDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return {
             "account": account,
             "libraries": libraries,
+            "catalog_counts": catalog_counts,
             "sessions": sessions,
             "devices": devices,
         }

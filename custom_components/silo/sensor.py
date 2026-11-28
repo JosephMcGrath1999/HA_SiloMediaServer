@@ -18,6 +18,8 @@ async def async_setup_entry(
     coordinator: SiloDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
     async_add_entities(
         [
+            SiloCatalogCountSensor(coordinator, entry, "movie"),
+            SiloCatalogCountSensor(coordinator, entry, "series"),
             SiloLibraryCountSensor(coordinator, entry, "movie"),
             SiloLibraryCountSensor(coordinator, entry, "series"),
             SiloActiveSessionSensor(coordinator, entry),
@@ -44,7 +46,7 @@ class SiloBaseSensor(CoordinatorEntity[SiloDataUpdateCoordinator], SensorEntity)
         }
 
 
-class SiloLibraryCountSensor(SiloBaseSensor):
+class SiloCatalogCountSensor(SiloBaseSensor):
     def __init__(
         self,
         coordinator: SiloDataUpdateCoordinator,
@@ -58,13 +60,32 @@ class SiloLibraryCountSensor(SiloBaseSensor):
 
     @property
     def native_value(self) -> int:
-        items = self.coordinator.data.get("libraries", {}).get("items", [])
-        if not isinstance(items, list):
+        return self.coordinator.data.get("catalog_counts", {}).get(self.media_type, 0)
+
+
+class SiloLibraryCountSensor(SiloBaseSensor):
+    def __init__(
+        self,
+        coordinator: SiloDataUpdateCoordinator,
+        entry: ConfigEntry,
+        media_type: str,
+    ) -> None:
+        super().__init__(coordinator, entry, f"{media_type}_library_count")
+        self.media_type = media_type
+        self._attr_name = "Movie Libraries" if media_type == "movie" else "TV Libraries"
+        self._attr_native_unit_of_measurement = "libraries"
+
+    @property
+    def native_value(self) -> int:
+        libraries = self.coordinator.data.get("libraries", {}).get("items", [])
+        if not isinstance(libraries, list):
             return 0
+
+        library_type = "movies" if self.media_type == "movie" else "series"
         return sum(
             1
-            for library in items
-            if library.get("type") == self.media_type
+            for library in libraries
+            if isinstance(library, dict) and library.get("type") == library_type
         )
 
 

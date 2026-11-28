@@ -26,7 +26,7 @@ is displayed by Home Assistant 2026.3 and newer.
 - API-key validation and reauthentication
 - Configurable polling interval
 - Server availability binary sensor
-- Library count sensors
+- Movie and TV-series catalog and library count sensors
 - Active playback-session count
 - Library discovery
 - Session and device endpoint discovery

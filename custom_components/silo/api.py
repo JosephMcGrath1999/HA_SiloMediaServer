@@ -73,6 +73,20 @@ class SiloApiClient:
         except SiloAuthError:
             return {"items": [], "authorized": False}
 
+    async def get_catalog_count(self, media_type: str) -> int:
+        response = await self.request(
+            "GET",
+            "/api/v2/catalog",
+            params={"type": media_type, "limit": 1},
+        )
+        if not isinstance(response, dict):
+            raise SiloApiError("Silo catalog response is not an object")
+
+        total = response.get("total")
+        if not isinstance(total, int) or isinstance(total, bool) or total < 0:
+            raise SiloApiError("Silo catalog response has an invalid total")
+        return total
+
     async def get_sessions(self) -> dict[str, Any]:
         try:
             return await self.request("GET", "/api/v2/admin/sessions")
