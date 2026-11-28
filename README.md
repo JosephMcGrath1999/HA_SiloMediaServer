@@ -1,12 +1,165 @@
 # ha-silo
 
-Home Assistant custom integration for Silo Media Server.
+Home Assistant integration for [Silo Media Server](https://github.com/Silo-Server/silo-server).
+
+![HACS Custom Repository](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)
+![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Custom%20Integration-41BDF5.svg)
+
+## Overview
+
+`ha-silo` connects a Silo Media Server to Home Assistant so you can monitor the
+server, library, registered devices, and playback activity from a single integration.
+
+The integration uses Silo's native `/api/v2` API with API-key authentication and
+async `aiohttp` requests. It also uses Home Assistant's config and options flows,
+data update coordinator, device registry, entity registry, and reauthentication.
+
+## Current features
+
+- Silo server UI configuration
+- API-key validation and reauthentication
+- Configurable polling interval
+- Server availability binary sensor
+- Library count sensors
+- Active playback-session count
+- Library discovery
+- Session and device endpoint discovery
+- Device and library entities in the Home Assistant device registry
+- Optional feature flags prepared for calendar, notifications, diagnostics,
+  and advanced playback monitoring
+
+## Planned features
+
+- Calendar and upcoming release entities
+- Release notifications
+- Registered Silo device-to-HASS entity mapping
+- Playback session details and progress
+- Realtime playback lifecycle events
+- Media-player playback controls
+- Initiating playback on compatible Silo clients
+- Library scans and metadata refresh services
+- Server health, resource, and library statistics
+
+## Requirements
+
+- A running Silo Media Server
+- A Silo API key
+- Home Assistant 2024.12 or newer
+- HACS, or a manual installation under `custom_components`
+
+Use an administrator API key for administrative monitoring, devices, active
+sessions, library scanning, and server health. Other API operations follow Silo's
+account, profile, role, and scope permissions.
+
+## Installation
+
+### HACS
+
+1. Open HACS in Home Assistant.
+2. Open **Integrations**.
+3. Choose **Custom repositories**.
+4. Add this repository and select **Integration** as the category.
+5. Download **Silo Media Server**.
+6. Restart Home Assistant.
+7. Go to **Settings > Devices & services**, then **Add integration**.
+8. Search for **Silo Media Server**.
+
+### Manual installation
+
+1. Download or clone this repository.
+2. Copy `custom_components/silo` into your Home Assistant
+   `config/custom_components/` directory.
+3. Restart Home Assistant.
+4. Add **Silo Media Server** through **Settings > Devices & services**.
+
+## Configuration
+
+Enter:
+
+- Your Silo server URL, including `http://` or `https://`
+- Your Silo API key
+
+You can update the API key and server URL through reauthentication. The integration
+also provides an options flow for polling and optional feature settings.
+
+API keys begin with `sa_` and act as the account or profile that owns them.
+Keys have the same role and scope restrictions as that account.
+
+## Supported API areas
+
+| Area | Status |
+|---|---|
+| Authentication and account validation | Confirmed |
+| Library discovery | Confirmed |
+| Catalog, movies, series, and episodes | Confirmed |
+| Collections and recently added content | Confirmed |
+| Calendar and upcoming releases | Confirmed |
+| Registered devices | Confirmed |
+| Active playback sessions | Confirmed |
+| Session lifecycle realtime events | Confirmed |
+| Playback plan and delivery capabilities | Confirmed |
+| Library scanning and metadata refresh | Confirmed |
+| Server health and diagnostics | Confirmed |
+
+## Playback compatibility
+
+Playback start creates a Silo playback decision and can return a playback plan.
+It does not prove that every destination device can receive and execute that plan.
+
+The integration therefore does not claim universal support for Android TV,
+Chromecast, browsers, or other devices. Playback initiation and control will remain
+capability-gated until a complete compatible client delivery flow is verified.
 
 ## Development status
 
-This repository is under active development. The integration currently provides
-configuration entry setup, API-key validation, reauthentication, polling, and
-basic server/library/session entities.
+This project is under active development. The first implementation provides
+configuration, validation, reauthentication, polling, server availability,
+library discovery, and basic library/session sensors.
 
-Playback start and control surfaces are capability-gated and will only be
-exposed after a compatible Silo playback client protocol is verified.
+Feature availability can vary by Silo server version and API-key permissions.
+The integration respects Silo's role and profile restrictions and handles
+authentication, connection, and unavailable administrative endpoints separately.
+
+## Troubleshooting
+
+- **Invalid API key:** confirm the key exists and has not been revoked.
+- **Cannot connect:** verify the URL, protocol, port, reverse proxy, and network
+  access from Home Assistant.
+- **Missing sessions or devices:** use an administrator API key with the required
+  monitoring or session-control scopes.
+- **Features missing:** some features require a newer Silo server or a supported
+  playback client.
+
+## Contributing
+
+Contributions, bug reports, and feature requests are welcome. When reporting an
+issue, include:
+
+- Your Home Assistant and integration versions
+- Your Silo server version
+- Relevant Home Assistant logs
+- Whether the API key is account-, profile-, or admin-scoped
+- Steps to reproduce the issue
+
+Do not include API keys or credentials in reports or logs.
+
+## Support development
+
+If this integration helps you, please consider supporting development.
+
+<a href="https://paypal.me/JosephMcG" target="_blank" rel="noopener noreferrer">
+  <img src="https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif" alt="Donate with PayPal">
+</a>
+
+The same PayPal donation link is also available through this repository's
+**Sponsor** button.
+
+## Links
+
+- [Silo Media Server](https://github.com/Silo-Server/silo-server)
+- [Silo documentation](https://github.com/Silo-Server/silo-server/tree/main/docs)
+- [Silo API documentation](https://github.com/Silo-Server/silo-server/blob/main/docs/api-docs.md)
+
+## License
+
+License information can be added here once a license is selected for this project.
