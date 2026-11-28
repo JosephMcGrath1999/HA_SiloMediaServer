@@ -47,6 +47,62 @@ async def async_setup_entry(
         SiloLastAddedDateSensor(coordinator, entry),
         SiloPersonalListCountSensor(coordinator, entry, "watchlist"),
         SiloPersonalListCountSensor(coordinator, entry, "favorites"),
+        SiloReportMetricSensor(
+            coordinator, entry, "admin_stats", ("total_files",),
+            "Total Media Files", unit="files", state_class=SensorStateClass.MEASUREMENT,
+        ),
+        SiloReportMetricSensor(
+            coordinator, entry, "admin_stats", ("total_storage_bytes",),
+            "Total Media Storage", unit="B", state_class=SensorStateClass.MEASUREMENT,
+            device_class=SensorDeviceClass.DATA_SIZE,
+        ),
+        SiloReportMetricSensor(
+            coordinator, entry, "build_info", ("display",), "Installed Silo Version"
+        ),
+        SiloReportMetricSensor(
+            coordinator, entry, "server_status", ("health", "errors_24h"),
+            "API Errors in 24 Hours", unit="errors",
+            state_class=SensorStateClass.MEASUREMENT,
+        ),
+        SiloReportMetricSensor(
+            coordinator, entry, "insights_activity", ("summary", "movies"),
+            "Movie Plays", unit="plays", state_class=SensorStateClass.MEASUREMENT,
+        ),
+        SiloReportMetricSensor(
+            coordinator, entry, "insights_activity", ("summary", "episodes"),
+            "Episode Plays", unit="plays", state_class=SensorStateClass.MEASUREMENT,
+        ),
+        SiloReportMetricSensor(
+            coordinator, entry, "insights_activity", ("summary", "completion_rate"),
+            "Viewing Completion", unit=PERCENTAGE,
+            state_class=SensorStateClass.MEASUREMENT,
+            transform=lambda value: round(value * 100, 1)
+            if isinstance(value, (int, float))
+            else None,
+        ),
+        SiloProgressCountSensor(coordinator, entry),
+        SiloRecentWatchedSensor(coordinator, entry, "title"),
+        SiloRecentWatchedSensor(coordinator, entry, "date"),
+        SiloProfileViewingStatisticsSensor(coordinator, entry),
+        SiloDownloadMetricSensor(coordinator, entry, "active"),
+        SiloDownloadMetricSensor(coordinator, entry, "pending"),
+        SiloDownloadMetricSensor(coordinator, entry, "completed"),
+        SiloDownloadMetricSensor(coordinator, entry, "failed"),
+        SiloDownloadMetricSensor(coordinator, entry, "preparing"),
+        SiloDownloadMetricSensor(coordinator, entry, "transferring"),
+        SiloDownloadMetricSensor(coordinator, entry, "queue_size"),
+        SiloDownloadProgressSensor(coordinator, entry),
+        SiloTranscodeMetricSensor(coordinator, entry, "active"),
+        SiloTranscodeMetricSensor(coordinator, entry, "pending"),
+        SiloTranscodeMetricSensor(coordinator, entry, "failed"),
+        SiloTranscodeMetricSensor(coordinator, entry, "queue_size"),
+        SiloScanMetricSensor(coordinator, entry, "pending"),
+        SiloScanMetricSensor(coordinator, entry, "running"),
+        SiloScanMetricSensor(coordinator, entry, "failed"),
+        SiloScanMetricSensor(coordinator, entry, "metadata_pending"),
+        SiloScanMetricSensor(coordinator, entry, "last_duration"),
+        SiloScanMetricSensor(coordinator, entry, "last_result"),
+        SiloScanMetricSensor(coordinator, entry, "current_status"),
         SiloPlaybackMetricSensor(
             coordinator, entry, "title", "Currently Playing Title",
             lambda session: session.get("media_title"),
@@ -146,6 +202,19 @@ async def async_setup_entry(
                         coordinator, entry, library
                     )
                 )
+                entities.extend(
+                    (
+                        SiloLibraryScanMetricSensor(
+                            coordinator, entry, library, "pending"
+                        ),
+                        SiloLibraryScanMetricSensor(
+                            coordinator, entry, library, "running"
+                        ),
+                        SiloLibraryScanMetricSensor(
+                            coordinator, entry, library, "last_status"
+                        ),
+                    )
+                )
     async_add_entities(entities)
 
     def add_new_libraries() -> None:
@@ -167,6 +236,15 @@ async def async_setup_entry(
                     SiloLibraryLastScanSensor(coordinator, entry, library),
                     SiloLibraryRealtimeMonitoringStateSensor(
                         coordinator, entry, library
+                    ),
+                    SiloLibraryScanMetricSensor(
+                        coordinator, entry, library, "pending"
+                    ),
+                    SiloLibraryScanMetricSensor(
+                        coordinator, entry, library, "running"
+                    ),
+                    SiloLibraryScanMetricSensor(
+                        coordinator, entry, library, "last_status"
                     ),
                 )
             )
@@ -193,6 +271,594 @@ class SiloBaseSensor(CoordinatorEntity[SiloDataUpdateCoordinator], SensorEntity)
             "manufacturer": "Silo",
             "configuration_url": coordinator.api.base_url,
         }
+
+
+class SiloReportMetricSensor(SiloBaseSensor):
+    def __init__(
+        self,
+        coordinator: SiloDataUpdateCoordinator,
+        entry: ConfigEntry,
+        report_key: str,
+        path: tuple[str, ...],
+        name: str,
+        *,
+        unit: str | None = None,
+        state_class: SensorStateClass | None = None,
+        device_class: SensorDeviceClass | None = None,
+        transform: Callable[[Any], str | int | float | None] | None = None,
+    ) -> None:
+        super().__init__(coordinator, entry, f"{report_key}_{'_'.join(path)}")
+        self.report_key = report_key
+        self.path = path
+        self.transform = transform
+        self._attr_name = name
+        self._attr_native_unit_of_measurement = unit
+        self._attr_state_class = state_class
+        self._attr_device_class = device_class
+
+    @property
+    def native_value(self) -> str | int | float | None:
+        value: Any = self.coordinator.data.get(self.report_key, {})
+        for field in self.path:
+            if not isinstance(value, dict):
+                return None
+            value = value.get(field)
+        if self.transform is not None:
+            return self.transform(value)
+        return value if isinstance(value, (str, int, float)) else None
+
+    @property
+    def available(self) -> bool:
+        report = self.coordinator.data.get(self.report_key, {})
+        return (
+            super().available
+            and isinstance(report, dict)
+            and report.get("authorized") is True
+            and self.native_value is not None
+        )
+
+
+class SiloProgressCountSensor(SiloBaseSensor):
+    def __init__(
+        self,
+        coordinator: SiloDataUpdateCoordinator,
+        entry: ConfigEntry,
+    ) -> None:
+        super().__init__(coordinator, entry, "continue_watching_count")
+        self._attr_name = "Continue Watching Count"
+        self._attr_native_unit_of_measurement = "items"
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def native_value(self) -> int | None:
+        report = self.coordinator.data.get("in_progress_count", {})
+        count = report.get("count") if isinstance(report, dict) else None
+        return count if isinstance(count, int) else None
+
+    @property
+    def available(self) -> bool:
+        report = self.coordinator.data.get("in_progress_count", {})
+        return (
+            super().available
+            and isinstance(report, dict)
+            and report.get("authorized") is True
+            and self.native_value is not None
+        )
+
+
+class SiloRecentWatchedSensor(SiloBaseSensor):
+    def __init__(
+        self,
+        coordinator: SiloDataUpdateCoordinator,
+        entry: ConfigEntry,
+        metric: str,
+    ) -> None:
+        super().__init__(coordinator, entry, f"recently_watched_{metric}")
+        self.metric = metric
+        self._attr_name = (
+            "Recently Watched Title" if metric == "title" else "Last Watched Date"
+        )
+        if metric == "date":
+            self._attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def _latest(self) -> dict[str, Any] | None:
+        history = self.coordinator.data.get("latest_history", {})
+        items = history.get("items", []) if isinstance(history, dict) else []
+        return items[0] if isinstance(items, list) and items and isinstance(
+            items[0], dict
+        ) else None
+
+    @property
+    def native_value(self) -> str | datetime | None:
+        item = self._latest()
+        if item is None:
+            return None
+        if self.metric == "title":
+            title = item.get("title")
+            return title if isinstance(title, str) else None
+        watch = item.get("watch")
+        watched_at = watch.get("watched_at") if isinstance(watch, dict) else None
+        if not isinstance(watched_at, str):
+            return None
+        return datetime.fromisoformat(watched_at.replace("Z", "+00:00"))
+
+    @property
+    def available(self) -> bool:
+        history = self.coordinator.data.get("latest_history", {})
+        return (
+            super().available
+            and isinstance(history, dict)
+            and history.get("authorized") is True
+            and self.native_value is not None
+        )
+
+
+class SiloProfileViewingStatisticsSensor(SiloBaseSensor):
+    def __init__(
+        self,
+        coordinator: SiloDataUpdateCoordinator,
+        entry: ConfigEntry,
+    ) -> None:
+        super().__init__(coordinator, entry, "profile_viewing_statistics")
+        self._attr_name = "Profiles with Viewing Statistics"
+        self._attr_native_unit_of_measurement = "profiles"
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+
+    def _profiles(self) -> list[dict[str, Any]]:
+        report = self.coordinator.data.get("insights_people", {})
+        accounts = report.get("accounts", []) if isinstance(report, dict) else []
+        profiles: list[dict[str, Any]] = []
+        if not isinstance(accounts, list):
+            return profiles
+        for account in accounts:
+            if not isinstance(account, dict):
+                continue
+            account_profiles = account.get("profiles", [])
+            if not isinstance(account_profiles, list):
+                continue
+            for profile in account_profiles:
+                if isinstance(profile, dict):
+                    profiles.append(
+                        {
+                            "username": account.get("username"),
+                            "profile_id": profile.get("profile_id"),
+                            "profile_name": profile.get("profile_name"),
+                            "plays": profile.get("plays"),
+                            "sessions": profile.get("sessions"),
+                            "watch_seconds": profile.get("watch_seconds"),
+                            "completed_plays": profile.get("completed_plays"),
+                            "completion_rate": profile.get("completion_rate"),
+                            "last_seen_at": profile.get("last_seen_at"),
+                        }
+                    )
+        return profiles
+
+    @property
+    def native_value(self) -> int:
+        return len(self._profiles())
+
+    @property
+    def available(self) -> bool:
+        report = self.coordinator.data.get("insights_people", {})
+        return (
+            super().available
+            and isinstance(report, dict)
+            and report.get("authorized") is True
+        )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        report = self.coordinator.data.get("insights_people", {})
+        return {
+            "profiles": self._profiles(),
+            "profiles_complete": report.get("profiles_complete", False)
+            if isinstance(report, dict)
+            else False,
+        }
+
+
+class SiloDownloadMetricSensor(SiloBaseSensor):
+    _NAMES = {
+        "active": "Active Downloads",
+        "pending": "Pending Downloads",
+        "completed": "Completed Downloads",
+        "failed": "Failed Downloads",
+        "preparing": "Downloads Preparing",
+        "transferring": "Downloads Currently Transferring",
+        "queue_size": "Download Queue Size",
+    }
+
+    def __init__(
+        self,
+        coordinator: SiloDataUpdateCoordinator,
+        entry: ConfigEntry,
+        metric: str,
+    ) -> None:
+        super().__init__(coordinator, entry, f"downloads_{metric}")
+        self.metric = metric
+        self._attr_name = self._NAMES[metric]
+        self._attr_native_unit_of_measurement = "downloads"
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def native_value(self) -> int | None:
+        report = self.coordinator.data.get("download_counts", {})
+        if not isinstance(report, dict):
+            return None
+        preparing = report.get("preparing")
+        ready = report.get("ready")
+        transferring = report.get("downloading")
+        if not all(isinstance(value, int) for value in (preparing, ready, transferring)):
+            return None
+        values = {
+            "active": preparing + ready + transferring,
+            "pending": preparing + ready,
+            "preparing": preparing,
+            "transferring": transferring,
+            "queue_size": preparing + ready + transferring,
+            "completed": report.get("completed"),
+            "failed": report.get("failed"),
+        }
+        value = values[self.metric]
+        return value if isinstance(value, int) else None
+
+    @property
+    def available(self) -> bool:
+        report = self.coordinator.data.get("download_counts", {})
+        return (
+            super().available
+            and isinstance(report, dict)
+            and report.get("authorized") is True
+            and self.native_value is not None
+        )
+
+
+class SiloDownloadProgressSensor(SiloBaseSensor):
+    def __init__(
+        self,
+        coordinator: SiloDataUpdateCoordinator,
+        entry: ConfigEntry,
+    ) -> None:
+        super().__init__(coordinator, entry, "download_preparation_progress")
+        self._attr_name = "Download Preparation Progress"
+        self._attr_native_unit_of_measurement = PERCENTAGE
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+
+    def _latest_progress(self) -> dict[str, Any] | None:
+        report = self.coordinator.data.get("download_preparations", {})
+        items = report.get("items", []) if isinstance(report, dict) else []
+        candidates = [
+            item
+            for item in items
+            if isinstance(item, dict)
+            and isinstance(item.get("progress"), dict)
+            and isinstance(item["progress"].get("duration_seconds"), (int, float))
+            and item["progress"]["duration_seconds"] > 0
+        ] if isinstance(items, list) else []
+        return max(
+            candidates,
+            key=lambda item: str(item["progress"].get("updated_at", "")),
+            default=None,
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        item = self._latest_progress()
+        progress = item.get("progress") if item else None
+        if not isinstance(progress, dict):
+            return None
+        encoded = progress.get("encoded_seconds")
+        duration = progress.get("duration_seconds")
+        if not isinstance(encoded, (int, float)) or not isinstance(
+            duration, (int, float)
+        ) or duration <= 0:
+            return None
+        return round(min(encoded / duration * 100, 100), 1)
+
+    @property
+    def available(self) -> bool:
+        report = self.coordinator.data.get("download_preparations", {})
+        return (
+            super().available
+            and isinstance(report, dict)
+            and report.get("authorized") is True
+            and self.native_value is not None
+        )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        item = self._latest_progress()
+        if item is None:
+            return {}
+        return {
+            "title": item.get("media_title"),
+            "job_id": item.get("id"),
+            "progress_unavailable": item.get("progress_unavailable"),
+        }
+
+
+class SiloTranscodeMetricSensor(SiloBaseSensor):
+    _NAMES = {
+        "pending": "Pending Transcodes",
+        "active": "Active Download Transcode Preparations",
+        "failed": "Failed Download Transcodes in 24 Hours",
+        "queue_size": "Transcode Queue Size",
+    }
+
+    def __init__(
+        self,
+        coordinator: SiloDataUpdateCoordinator,
+        entry: ConfigEntry,
+        metric: str,
+    ) -> None:
+        super().__init__(coordinator, entry, f"transcodes_{metric}")
+        self.metric = metric
+        self._attr_name = self._NAMES[metric]
+        self._attr_native_unit_of_measurement = "transcodes"
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def native_value(self) -> int | None:
+        report = self.coordinator.data.get("download_preparations", {})
+        items = report.get("items", []) if isinstance(report, dict) else []
+        if not isinstance(items, list):
+            return None
+        queued_states = {"queued", "retrying", "paused"}
+        if self.metric in ("pending", "queue_size"):
+            states = queued_states | ({"running"} if self.metric == "queue_size" else set())
+            return sum(
+                1
+                for item in items
+                if isinstance(item, dict)
+                and item.get("format") == "transcode"
+                and item.get("state") in states
+            )
+        if self.metric == "active":
+            return sum(
+                1
+                for item in items
+                if isinstance(item, dict)
+                and item.get("format") == "transcode"
+                and item.get("state") == "running"
+            )
+        return sum(
+            1
+            for item in items
+            if isinstance(item, dict)
+            and item.get("format") == "transcode"
+            and item.get("state") == "failed"
+        )
+
+    @property
+    def available(self) -> bool:
+        report = self.coordinator.data.get("download_preparations", {})
+        return (
+            super().available
+            and isinstance(report, dict)
+            and report.get("authorized") is True
+            and _download_preparations_complete(report)
+        )
+
+
+def _download_preparations_complete(report: dict[str, Any]) -> bool:
+    items = report.get("items")
+    counts = report.get("counts")
+    if not isinstance(items, list) or not isinstance(counts, dict):
+        return False
+    count_fields = ("running", "queued", "retrying", "paused", "failed_recent")
+    values = [counts.get(field) for field in count_fields]
+    return (
+        all(
+            isinstance(value, int) and not isinstance(value, bool) and value >= 0
+            for value in values
+        )
+        and all(isinstance(item, dict) for item in items)
+        and sum(values) == len(items)
+    )
+
+
+class SiloScanMetricSensor(SiloBaseSensor):
+    _NAMES = {
+        "pending": "Pending Scan Jobs",
+        "running": "Running Background Jobs",
+        "failed": "Failed Background Jobs",
+        "metadata_pending": "Pending Metadata Refresh Jobs",
+        "last_duration": "Last Scan Duration",
+        "last_result": "Last Scan Result",
+        "current_status": "Current Scan Status",
+    }
+
+    def __init__(
+        self,
+        coordinator: SiloDataUpdateCoordinator,
+        entry: ConfigEntry,
+        metric: str,
+    ) -> None:
+        super().__init__(coordinator, entry, f"scan_{metric}")
+        self.metric = metric
+        self._attr_name = self._NAMES[metric]
+        if metric in {"pending", "running", "failed", "metadata_pending"}:
+            self._attr_native_unit_of_measurement = "jobs"
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+        elif metric == "last_duration":
+            self._attr_native_unit_of_measurement = "s"
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+
+    def _last_completed_scan(self) -> dict[str, Any] | None:
+        report = self.coordinator.data.get("autoscan_scans", {})
+        items = report.get("items", []) if isinstance(report, dict) else []
+        if not isinstance(items, list):
+            return None
+        completed = [
+            scan
+            for scan in items
+            if isinstance(scan, dict) and scan.get("status") == "completed"
+        ]
+        return max(
+            completed,
+            key=lambda scan: str(scan.get("completed_at", "")),
+            default=None,
+        )
+
+    @property
+    def native_value(self) -> str | int | float | None:
+        if self.metric == "pending":
+            return _report_int(self.coordinator, "autoscan_status", "accepted_scans")
+        if self.metric == "running":
+            jobs = self.coordinator.data.get("admin_jobs", {})
+            items = jobs.get("items", []) if isinstance(jobs, dict) else []
+            if not isinstance(items, list):
+                return None
+            return sum(
+                1
+                for job in items
+                if isinstance(job, dict) and job.get("state") == "running"
+            )
+        if self.metric == "failed":
+            jobs = self.coordinator.data.get("admin_jobs", {})
+            items = jobs.get("items", []) if isinstance(jobs, dict) else []
+            if not isinstance(items, list):
+                return None
+            return sum(
+                1
+                for job in items
+                if isinstance(job, dict) and job.get("state") == "failed"
+            )
+        if self.metric == "metadata_pending":
+            jobs = self.coordinator.data.get("admin_jobs", {})
+            items = jobs.get("items", []) if isinstance(jobs, dict) else []
+            if not isinstance(items, list):
+                return None
+            return sum(
+                1
+                for job in items
+                if isinstance(job, dict)
+                and job.get("kind") == "library_refresh"
+                and job.get("state") == "queued"
+            )
+        if self.metric == "current_status":
+            report = self.coordinator.data.get("autoscan_status", {})
+            if not isinstance(report, dict) or report.get("authorized") is not True:
+                return None
+            if report.get("running_scans", 0) > 0:
+                return "running"
+            if report.get("accepted_scans", 0) > 0:
+                return "pending"
+            return "idle" if report.get("enabled") is True else "disabled"
+        scan = self._last_completed_scan()
+        if scan is None:
+            return None
+        if self.metric == "last_result":
+            return scan.get("status") if isinstance(scan.get("status"), str) else None
+        started = scan.get("started_at")
+        completed = scan.get("completed_at")
+        if not isinstance(started, str) or not isinstance(completed, str):
+            return None
+        return (
+            datetime.fromisoformat(completed.replace("Z", "+00:00"))
+            - datetime.fromisoformat(started.replace("Z", "+00:00"))
+        ).total_seconds()
+
+    @property
+    def available(self) -> bool:
+        source_key = {
+            "pending": "autoscan_status",
+            "running": "admin_jobs",
+            "failed": "admin_jobs",
+            "metadata_pending": "admin_jobs",
+            "last_duration": "autoscan_scans",
+            "last_result": "autoscan_scans",
+            "current_status": "autoscan_status",
+        }[self.metric]
+        report = self.coordinator.data.get(source_key, {})
+        return (
+            super().available
+            and isinstance(report, dict)
+            and report.get("authorized") is True
+            and self.native_value is not None
+        )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        if self.metric != "last_result":
+            return {}
+        scan = self._last_completed_scan()
+        return {
+            "scan_id": scan.get("id"),
+            "library_id": scan.get("library_id"),
+            "result": scan.get("result"),
+        } if scan else {}
+
+
+class SiloLibraryScanMetricSensor(SiloBaseSensor):
+    _NAMES = {
+        "pending": "Pending Scan Count",
+        "running": "Running Scan Count",
+        "last_status": "Last Scan Status",
+    }
+
+    def __init__(
+        self,
+        coordinator: SiloDataUpdateCoordinator,
+        entry: ConfigEntry,
+        library: dict[str, Any],
+        metric: str,
+    ) -> None:
+        library_id = str(library["id"])
+        super().__init__(
+            coordinator, entry, f"library_{library_id}_scan_{metric}"
+        )
+        self.library_id = library_id
+        self.metric = metric
+        self._attr_name = f"{library.get('name', 'Library')} {self._NAMES[metric]}"
+        if metric != "last_status":
+            self._attr_native_unit_of_measurement = "jobs"
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+
+    def _scans(self, key: str) -> list[dict[str, Any]]:
+        report = self.coordinator.data.get(key, {})
+        items = report.get("items", []) if isinstance(report, dict) else []
+        return [
+            scan
+            for scan in items
+            if isinstance(scan, dict)
+            and str(scan.get("library_id")) == self.library_id
+        ] if isinstance(items, list) else []
+
+    @property
+    def native_value(self) -> int | str | None:
+        if self.metric == "pending":
+            return len(self._scans("accepted_scans"))
+        if self.metric == "running":
+            return len(self._scans("running_scans"))
+        scans = self._scans("autoscan_scans")
+        latest = max(
+            scans,
+            key=lambda scan: str(
+                scan.get("completed_at")
+                or scan.get("started_at")
+                or scan.get("requested_at")
+                or ""
+            ),
+            default=None,
+        )
+        state = latest.get("status") if latest else None
+        return state if isinstance(state, str) else None
+
+    @property
+    def available(self) -> bool:
+        key = {
+            "pending": "accepted_scans",
+            "running": "running_scans",
+            "last_status": "autoscan_scans",
+        }[self.metric]
+        report = self.coordinator.data.get(key, {})
+        return (
+            super().available
+            and isinstance(report, dict)
+            and report.get("authorized") is True
+            and (self.metric != "last_status" or self.native_value is not None)
+        )
 
 
 class SiloCatalogCountSensor(SiloBaseSensor):
@@ -836,6 +1502,16 @@ def _current_session(
             session.get("updated_at") or session.get("started_at") or ""
         ),
     )
+
+
+def _report_int(
+    coordinator: SiloDataUpdateCoordinator,
+    report_key: str,
+    field: str,
+) -> int | None:
+    report = coordinator.data.get(report_key, {})
+    value = report.get(field) if isinstance(report, dict) else None
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def _playback_progress(session: dict[str, Any]) -> float | None:

@@ -38,6 +38,10 @@ is displayed by Home Assistant 2026.3 and newer.
 - Per-library enabled and configured realtime-monitoring binary sensors
 - Enabled/disabled library totals, highest available resolution, and last
   completed scan timestamps
+- Server health and build information, API error count, library storage/file
+  totals, playback insights, profile viewing statistics, and recent watch history
+- Download status and preparation metrics, background job counts, scan status,
+  and per-library scan queues
 - API response time and last successful API update
 - Optional upcoming movie and episode calendar sensors with release attributes
 - Library discovery
@@ -58,7 +62,7 @@ is displayed by Home Assistant 2026.3 and newer.
 - Media-player playback controls
 - Initiating playback on compatible Silo clients
 - Library scans and metadata refresh services
-- Server health, resource, and library statistics
+- Per-quality media statistics and detailed storage breakdowns, where supported
 
 ## Requirements
 
@@ -151,6 +155,22 @@ library discovery, and basic library/session sensors.
 Feature availability can vary by Silo server version and API-key permissions.
 The integration respects Silo's role and profile restrictions and handles
 authentication, connection, and unavailable administrative endpoints separately.
+
+## Statistics availability
+
+Administrative statistics use Silo's documented `/api/v2` endpoints and are
+available only when the configured API key has the required permissions. The
+integration reports combined media storage, media-file totals, playback
+completion rate, recent history, download preparation state, and retained
+background jobs where those values are provided.
+
+The current API does not provide exact aggregate values for separate movie and
+TV storage, missing or unreadable files, distinct watched/unwatched movie and
+episode totals, or the requested media-quality breakdowns and file-size/bitrate
+averages. Its download-preparation endpoint reports active/queued/retrying/
+paused work and recent failures, but not completed transcodes. The API also
+provides recent additions without defining a time window for a “recently added”
+total. These values are not represented as fabricated zeroes or estimates.
 
 ## Troubleshooting
 

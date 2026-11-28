@@ -35,12 +35,12 @@ class FakeResponse:
 
 class FakeSession:
     def __init__(self, body):
-        self.body = body
+        self.bodies = body if isinstance(body, list) else [body]
         self.calls = []
 
     def request(self, method, url, **kwargs):
         self.calls.append((method, url, kwargs))
-        return FakeResponse(self.body)
+        return FakeResponse(self.bodies.pop(0))
 
 
 class SiloApiTests(unittest.IsolatedAsyncioTestCase):
@@ -158,6 +158,116 @@ class SiloApiTests(unittest.IsolatedAsyncioTestCase):
 
         with self.assertRaises(SiloApiError):
             await api.get_catalog_page()
+
+    async def test_admin_dashboard_stats_uses_documented_endpoint(self):
+        body = {
+            "total_files": 12,
+            "total_movie_files": 4,
+            "total_show_files": 8,
+            "total_movies": 4,
+            "total_shows": 2,
+            "total_storage_bytes": 2048,
+            "watch_providers": [],
+        }
+        session = FakeSession(body)
+        api = SiloApiClient(session, "https://silo.invalid", "secret")
+
+        report = await api.get_admin_dashboard_stats()
+
+        self.assertTrue(report["authorized"])
+        self.assertEqual(report["total_files"], 12)
+        self.assertEqual(
+            session.calls[0][:2],
+            ("GET", "https://silo.invalid/api/v2/admin/stats"),
+        )
+
+    async def test_admin_download_preparations_validate_counts_and_items(self):
+        session = FakeSession(
+            {
+                "counts": {
+                    "running": 1,
+                    "queued": 2,
+                    "retrying": 0,
+                    "paused": 0,
+                    "failed_recent": 1,
+                },
+                "items": [
+                    {"state": "running", "format": "transcode"},
+                    {"state": "queued", "format": "remux"},
+                    {"state": "queued", "format": "transcode"},
+                    {"state": "failed", "format": "transcode"},
+                ],
+            }
+        )
+        api = SiloApiClient(session, "https://silo.invalid", "secret")
+
+        report = await api.get_admin_download_preparations()
+
+        self.assertTrue(report["authorized"])
+        self.assertEqual(
+            session.calls[0][2]["params"],
+            {"limit": 500},
+        )
+
+    async def test_admin_download_preparations_reject_invalid_counts(self):
+        api = SiloApiClient(
+            FakeSession(
+                {
+                    "counts": {
+                        "running": True,
+                        "queued": 0,
+                        "retrying": 0,
+                        "paused": 0,
+                        "failed_recent": 0,
+                    },
+                    "items": [],
+                }
+            ),
+            "https://silo.invalid",
+            "secret",
+        )
+
+        with self.assertRaises(SiloApiError):
+            await api.get_admin_download_preparations()
+
+    async def test_all_admin_jobs_follow_cursor_pages(self):
+        session = FakeSession(
+            [
+                {
+                    "items": [{"id": "job-1", "kind": "library_refresh"}],
+                    "page": {"has_more": True, "next_cursor": "next"},
+                },
+                {
+                    "items": [{"id": "job-2", "kind": "backup_restore"}],
+                    "page": {"has_more": False},
+                },
+            ]
+        )
+        api = SiloApiClient(session, "https://silo.invalid", "secret")
+
+        report = await api.get_all_admin_jobs()
+
+        self.assertEqual([job["id"] for job in report["items"]], ["job-1", "job-2"])
+        self.assertEqual(session.calls[0][2]["params"], {"limit": 200})
+        self.assertEqual(
+            session.calls[1][2]["params"],
+            {"limit": 200, "cursor": "next"},
+        )
+
+    async def test_admin_job_pagination_rejects_missing_next_cursor(self):
+        api = SiloApiClient(
+            FakeSession(
+                {
+                    "items": [],
+                    "page": {"has_more": True},
+                }
+            ),
+            "https://silo.invalid",
+            "secret",
+        )
+
+        with self.assertRaises(SiloApiError):
+            await api.get_all_admin_jobs()
 
 
 if __name__ == "__main__":

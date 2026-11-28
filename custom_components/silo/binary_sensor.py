@@ -20,6 +20,8 @@ async def async_setup_entry(
     coordinator: SiloDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
     entities: list[BinarySensorEntity] = [
         SiloServerAvailableBinarySensor(coordinator, entry),
+        SiloServerHealthyBinarySensor(coordinator, entry),
+        SiloLibraryScanningBinarySensor(coordinator, entry),
         SiloPlaybackBinarySensor(coordinator, entry, "active"),
         SiloPlaybackBinarySensor(coordinator, entry, "paused"),
         SiloRealtimeMonitoringBinarySensor(coordinator, entry),
@@ -94,6 +96,92 @@ class SiloServerAvailableBinarySensor(
     @property
     def is_on(self) -> bool:
         return self.coordinator.last_update_success
+
+
+class SiloServerHealthyBinarySensor(
+    CoordinatorEntity[SiloDataUpdateCoordinator],
+    BinarySensorEntity,
+):
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: SiloDataUpdateCoordinator,
+        entry: ConfigEntry,
+    ) -> None:
+        super().__init__(coordinator)
+        self._attr_name = "Server Healthy"
+        self._attr_unique_id = f"{entry.entry_id}_server_healthy"
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, entry.entry_id)},
+            "name": "Silo Media Server",
+            "manufacturer": "Silo",
+            "configuration_url": coordinator.api.base_url,
+        }
+
+    def _components(self) -> list[dict[str, Any]]:
+        report = self.coordinator.data.get("server_status", {})
+        health = report.get("health") if isinstance(report, dict) else None
+        if not isinstance(health, dict):
+            return []
+        return [
+            component
+            for component in (health.get("postgres"), health.get("redis"))
+            if isinstance(component, dict) and component.get("configured") is True
+        ]
+
+    @property
+    def available(self) -> bool:
+        report = self.coordinator.data.get("server_status", {})
+        return (
+            super().available
+            and isinstance(report, dict)
+            and report.get("authorized") is True
+            and bool(self._components())
+            and all(isinstance(component.get("ok"), bool) for component in self._components())
+        )
+
+    @property
+    def is_on(self) -> bool:
+        return all(component.get("ok") is True for component in self._components())
+
+
+class SiloLibraryScanningBinarySensor(
+    CoordinatorEntity[SiloDataUpdateCoordinator],
+    BinarySensorEntity,
+):
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: SiloDataUpdateCoordinator,
+        entry: ConfigEntry,
+    ) -> None:
+        super().__init__(coordinator)
+        self._attr_name = "Library Scanning Active"
+        self._attr_unique_id = f"{entry.entry_id}_library_scanning_active"
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, entry.entry_id)},
+            "name": "Silo Media Server",
+            "manufacturer": "Silo",
+            "configuration_url": coordinator.api.base_url,
+        }
+
+    @property
+    def available(self) -> bool:
+        report = self.coordinator.data.get("autoscan_status", {})
+        return (
+            super().available
+            and isinstance(report, dict)
+            and report.get("authorized") is True
+            and isinstance(report.get("running_scans"), int)
+        )
+
+    @property
+    def is_on(self) -> bool:
+        report = self.coordinator.data.get("autoscan_status", {})
+        running_scans = report.get("running_scans", 0) if isinstance(report, dict) else 0
+        return isinstance(running_scans, int) and running_scans > 0
 
 
 class SiloPlaybackBinarySensor(

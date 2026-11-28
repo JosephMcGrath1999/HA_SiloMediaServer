@@ -54,13 +54,64 @@ class SiloDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 sessions,
                 realtime_monitoring,
                 calendar,
+                admin_stats,
+                server_status,
+                build_info,
+                insights_activity,
+                insights_library,
+                insights_people,
+                download_stats,
+                download_preparations,
+                autoscan_status,
+                autoscan_scans,
+                accepted_scans,
+                running_scans,
+                admin_jobs,
+                latest_history,
+                in_progress_count,
             ) = await asyncio.gather(
                 get_timed_account(),
                 self.api.get_libraries(),
                 self.api.get_sessions(),
                 self.api.get_library_realtime_monitoring(),
                 get_calendar(),
+                self.api.get_admin_dashboard_stats(),
+                self.api.get_admin_server_status(),
+                self.api.get_admin_build_info(),
+                self.api.get_admin_insights_activity(
+                    self.hass.config.time_zone or "UTC"
+                ),
+                self.api.get_admin_insights_library(
+                    self.hass.config.time_zone or "UTC"
+                ),
+                self.api.get_admin_insights_people(
+                    self.hass.config.time_zone or "UTC"
+                ),
+                self.api.get_admin_download_stats(),
+                self.api.get_admin_download_preparations(),
+                self.api.get_admin_autoscan_status(),
+                self.api.get_admin_autoscan_scans(),
+                self.api.get_all_admin_autoscan_scans(status="accepted"),
+                self.api.get_all_admin_autoscan_scans(status="running"),
+                self.api.get_all_admin_jobs(),
+                self.api.get_latest_history(),
+                self.api.get_progress_count("in_progress"),
             )
+
+            account_id = account.get("id") if isinstance(account, dict) else None
+
+            async def get_download_counts() -> dict[str, Any]:
+                if not isinstance(account_id, (str, int)) or isinstance(
+                    account_id, bool
+                ):
+                    return {
+                        "authorized": False,
+                        "reason": "account_id_unavailable",
+                    }
+                return await self.api.get_admin_user_download_counts(
+                    str(account_id),
+                    self.api.profile_id or "",
+                )
 
             catalog_types = ("movie", "series", "episode", "season")
             catalog_pages = await asyncio.gather(
@@ -86,11 +137,13 @@ class SiloDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 favorites_count,
                 watchlist_count,
                 catalog_filters,
+                download_counts,
             ) = await asyncio.gather(
                 self.api.get_catalog_page(limit=5, sort="-added_at"),
                 self.api.get_personal_list_count("favorites"),
                 self.api.get_personal_list_count("watchlist"),
                 self.api.get_catalog_filters(),
+                get_download_counts(),
             )
         except SiloAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
@@ -143,6 +196,22 @@ class SiloDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "sessions": sessions,
             "realtime_monitoring": realtime_monitoring,
             "devices": devices,
+            "admin_stats": admin_stats,
+            "server_status": server_status,
+            "build_info": build_info,
+            "insights_activity": insights_activity,
+            "insights_library": insights_library,
+            "insights_people": insights_people,
+            "download_stats": download_stats,
+            "download_preparations": download_preparations,
+            "download_counts": download_counts,
+            "autoscan_status": autoscan_status,
+            "autoscan_scans": autoscan_scans,
+            "accepted_scans": accepted_scans,
+            "running_scans": running_scans,
+            "admin_jobs": admin_jobs,
+            "latest_history": latest_history,
+            "in_progress_count": in_progress_count,
             "api_response_ms": round(account_response_ms, 2),
             "last_successful_update": datetime.now(timezone.utc).isoformat(),
         }
