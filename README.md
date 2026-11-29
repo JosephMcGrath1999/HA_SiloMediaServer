@@ -39,7 +39,8 @@ is displayed by Home Assistant 2026.3 and newer.
 - Enabled/disabled library totals, highest available resolution, and last
   completed scan timestamps
 - Server health and build information, API error count, library storage/file
-  totals, playback insights, profile viewing statistics, and recent watch history
+  totals, playback insights, profile viewing-statistics count, and recent watch
+  history
 - Download status and preparation metrics, background job counts, scan status,
   and per-library scan queues
 - API response time and last successful API update
@@ -51,8 +52,6 @@ is displayed by Home Assistant 2026.3 and newer.
   support native Media Source search
 - Session and device endpoint discovery
 - Device and library entities in the Home Assistant device registry
-- Optional feature flags for calendar, notifications, diagnostics, and advanced
-  playback monitoring
 
 ## Planned features
 
@@ -108,7 +107,7 @@ Enter:
 
 You can update the API key and server URL through reconfiguration or
 reauthentication. The integration also provides an options flow for polling and
-optional feature settings.
+calendar settings.
 
 API keys begin with `sa_` and act as the account or profile that owns them.
 Keys have the same role and scope restrictions as that account. The integration

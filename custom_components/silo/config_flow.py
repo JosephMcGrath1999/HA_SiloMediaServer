@@ -7,6 +7,7 @@ import voluptuous as vol
 
 from homeassistant import config_entries
 from homeassistant.core import callback
+from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import SiloApiClient, SiloApiError, SiloAuthError, SiloConnectionError
@@ -16,10 +17,7 @@ from .const import (
     CONF_URL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
-    OPTION_ENABLE_ADVANCED_PLAYBACK,
     OPTION_ENABLE_CALENDAR,
-    OPTION_ENABLE_EXTENDED_DIAGNOSTICS,
-    OPTION_ENABLE_RELEASE_NOTIFICATIONS,
     OPTION_SCAN_INTERVAL,
 )
 
@@ -136,8 +134,11 @@ class SiloConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     ): str,
                     vol.Required(
                         CONF_API_KEY,
-                        default=self._pending_config.get(CONF_API_KEY, ""),
-                    ): str,
+                    ): selector.TextSelector(
+                        selector.TextSelectorConfig(
+                            type=selector.TextSelectorType.PASSWORD
+                        )
+                    ),
                 }
             ),
             errors=errors,
@@ -216,7 +217,11 @@ class SiloConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_URL, default=data.get(CONF_URL, "")): str,
-                    vol.Required(CONF_API_KEY, default=data.get(CONF_API_KEY, "")): str,
+                    vol.Required(CONF_API_KEY): selector.TextSelector(
+                        selector.TextSelectorConfig(
+                            type=selector.TextSelectorType.PASSWORD
+                        )
+                    ),
                 }
             ),
             errors=errors,
@@ -234,7 +239,11 @@ class SiloConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_URL, default=data.get(CONF_URL, "")): str,
-                    vol.Required(CONF_API_KEY, default=data.get(CONF_API_KEY, "")): str,
+                    vol.Required(CONF_API_KEY): selector.TextSelector(
+                        selector.TextSelectorConfig(
+                            type=selector.TextSelectorType.PASSWORD
+                        )
+                    ),
                 }
             ),
             errors=errors,
@@ -287,18 +296,6 @@ class SiloOptionsFlow(config_entries.OptionsFlow):
                     vol.Optional(
                         OPTION_ENABLE_CALENDAR,
                         default=options.get(OPTION_ENABLE_CALENDAR, True),
-                    ): bool,
-                    vol.Optional(
-                        OPTION_ENABLE_RELEASE_NOTIFICATIONS,
-                        default=options.get(OPTION_ENABLE_RELEASE_NOTIFICATIONS, False),
-                    ): bool,
-                    vol.Optional(
-                        OPTION_ENABLE_EXTENDED_DIAGNOSTICS,
-                        default=options.get(OPTION_ENABLE_EXTENDED_DIAGNOSTICS, False),
-                    ): bool,
-                    vol.Optional(
-                        OPTION_ENABLE_ADVANCED_PLAYBACK,
-                        default=options.get(OPTION_ENABLE_ADVANCED_PLAYBACK, False),
                     ): bool,
                 }
             ),

@@ -10,6 +10,3 @@ MAX_SCAN_INTERVAL = 300
 
 OPTION_SCAN_INTERVAL = "scan_interval"
 OPTION_ENABLE_CALENDAR = "enable_calendar"
-OPTION_ENABLE_RELEASE_NOTIFICATIONS = "enable_release_notifications"
-OPTION_ENABLE_EXTENDED_DIAGNOSTICS = "enable_extended_diagnostics"
-OPTION_ENABLE_ADVANCED_PLAYBACK = "enable_advanced_playback"

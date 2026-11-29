@@ -112,10 +112,6 @@ async def async_setup_entry(
             lambda session: session.get("media_type"),
         ),
         SiloPlaybackMetricSensor(
-            coordinator, entry, "profile", "Current User Profile",
-            lambda session: session.get("profile_name") or session.get("username"),
-        ),
-        SiloPlaybackMetricSensor(
             coordinator, entry, "device", "Current Playback Device",
             lambda session: session.get("device_platform") or session.get("device_id"),
         ),
@@ -158,10 +154,6 @@ async def async_setup_entry(
         SiloPlaybackMetricSensor(
             coordinator, entry, "subtitle_language", "Subtitle Language",
             _subtitle_language,
-        ),
-        SiloPlaybackMetricSensor(
-            coordinator, entry, "device_ip", "Device IP Address",
-            lambda session: session.get("client_ip"),
         ),
         SiloPlaybackCountSensor(coordinator, entry, "transcodes"),
         SiloPlaybackCountSensor(coordinator, entry, "direct_play"),
@@ -404,38 +396,24 @@ class SiloProfileViewingStatisticsSensor(SiloBaseSensor):
         self._attr_native_unit_of_measurement = "profiles"
         self._attr_state_class = SensorStateClass.MEASUREMENT
 
-    def _profiles(self) -> list[dict[str, Any]]:
+    def _profile_count(self) -> int:
         report = self.coordinator.data.get("insights_people", {})
         accounts = report.get("accounts", []) if isinstance(report, dict) else []
-        profiles: list[dict[str, Any]] = []
         if not isinstance(accounts, list):
-            return profiles
+            return 0
+        count = 0
         for account in accounts:
             if not isinstance(account, dict):
                 continue
             account_profiles = account.get("profiles", [])
             if not isinstance(account_profiles, list):
                 continue
-            for profile in account_profiles:
-                if isinstance(profile, dict):
-                    profiles.append(
-                        {
-                            "username": account.get("username"),
-                            "profile_id": profile.get("profile_id"),
-                            "profile_name": profile.get("profile_name"),
-                            "plays": profile.get("plays"),
-                            "sessions": profile.get("sessions"),
-                            "watch_seconds": profile.get("watch_seconds"),
-                            "completed_plays": profile.get("completed_plays"),
-                            "completion_rate": profile.get("completion_rate"),
-                            "last_seen_at": profile.get("last_seen_at"),
-                        }
-                    )
-        return profiles
+            count += sum(1 for profile in account_profiles if isinstance(profile, dict))
+        return count
 
     @property
     def native_value(self) -> int:
-        return len(self._profiles())
+        return self._profile_count()
 
     @property
     def available(self) -> bool:
@@ -445,16 +423,6 @@ class SiloProfileViewingStatisticsSensor(SiloBaseSensor):
             and isinstance(report, dict)
             and report.get("authorized") is True
         )
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        report = self.coordinator.data.get("insights_people", {})
-        return {
-            "profiles": self._profiles(),
-            "profiles_complete": report.get("profiles_complete", False)
-            if isinstance(report, dict)
-            else False,
-        }
 
 
 class SiloDownloadMetricSensor(SiloBaseSensor):
@@ -1023,11 +991,6 @@ class SiloActiveSessionSensor(SiloBaseSensor):
             super().available
             and self.coordinator.data.get("sessions", {}).get("authorized", True)
         )
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        sessions = self.coordinator.data.get("sessions", {}).get("items", [])
-        return {"sessions": sessions} if isinstance(sessions, list) else {}
 
 
 class SiloRecentAdditionSensor(SiloBaseSensor):

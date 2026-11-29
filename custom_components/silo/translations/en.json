@@ -51,10 +51,7 @@
         "title": "Silo options",
         "data": {
           "scan_interval": "Update interval (seconds)",
-          "enable_calendar": "Enable calendar",
-          "enable_release_notifications": "Enable release notifications",
-          "enable_extended_diagnostics": "Enable extended diagnostics",
-          "enable_advanced_playback": "Enable advanced playback monitoring"
+          "enable_calendar": "Enable calendar"
         }
       }
     }
