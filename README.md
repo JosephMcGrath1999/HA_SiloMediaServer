@@ -81,12 +81,13 @@ account, profile, role, and scope permissions.
 
 1. Open HACS in Home Assistant.
 2. Open **Integrations**.
-3. Choose **Custom repositories**.
-4. Add this repository and select **Integration** as the category.
-5. Download **Silo Media Server**.
-6. Restart Home Assistant.
-7. Go to **Settings > Devices & services**, then **Add integration**.
-8. Search for **Silo Media Server**.
+3. Search for **Silo Media Server** and download it.
+4. Restart Home Assistant.
+5. Go to **Settings > Devices & services**, then **Add integration**.
+
+Until this repository is included in the HACS default store, add it through
+**HACS > Integrations > Custom repositories** using this repository URL and
+select **Integration** as the category.
 
 ### Manual installation
 
@@ -214,4 +215,4 @@ The same PayPal donation link is also available through this repository's
 
 ## License
 
-License information can be added here once a license is selected for this project.
+This project is distributed under the MIT License. See [LICENSE](./LICENSE).
