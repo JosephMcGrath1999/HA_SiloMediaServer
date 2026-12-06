@@ -10,3 +10,4 @@ MAX_SCAN_INTERVAL = 300
 
 OPTION_SCAN_INTERVAL = "scan_interval"
 OPTION_ENABLE_CALENDAR = "enable_calendar"
+OPTION_ENABLE_ADVANCED_DIAGNOSTICS = "enable_advanced_diagnostics"

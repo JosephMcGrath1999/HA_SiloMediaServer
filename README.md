@@ -106,8 +106,11 @@ Enter:
   can access only one profile)
 
 You can update the API key and server URL through reconfiguration or
-reauthentication. The integration also provides an options flow for polling and
-calendar settings.
+reauthentication. The integration also provides options for polling, calendar
+support, and advanced diagnostics. Enable **Advanced diagnostics** in the
+integration's Configure options to add the API response time and last successful
+API update sensors. Operational monitoring entities are categorized as
+diagnostics in Home Assistant.
 
 API keys begin with `sa_` and act as the account or profile that owns them.
 Keys have the same role and scope restrictions as that account. The integration

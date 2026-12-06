@@ -2,8 +2,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+)
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -77,6 +81,7 @@ class SiloServerAvailableBinarySensor(
 ):
     _attr_has_entity_name = True
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(
         self,
@@ -103,6 +108,7 @@ class SiloServerHealthyBinarySensor(
     BinarySensorEntity,
 ):
     _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(
         self,
@@ -151,6 +157,7 @@ class SiloLibraryScanningBinarySensor(
     BinarySensorEntity,
 ):
     _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(
         self,
@@ -234,6 +241,7 @@ class SiloRealtimeMonitoringBinarySensor(
     BinarySensorEntity,
 ):
     _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(
         self,
@@ -287,6 +295,8 @@ class SiloLibraryBinarySensor(
             if metric == "enabled"
             else "Realtime Monitoring Enabled"
         )
+        if metric == "realtime_monitoring":
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._attr_name = f"{library.get('name', 'Library')} {label}"
         self._attr_unique_id = f"{entry.entry_id}_library_{self.library_id}_{metric}"
         self._attr_device_info = {

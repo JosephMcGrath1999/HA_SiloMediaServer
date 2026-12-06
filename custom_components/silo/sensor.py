@@ -5,7 +5,7 @@ from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from homeassistant.const import PERCENTAGE
+from homeassistant.const import EntityCategory, PERCENTAGE
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -17,7 +17,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import DOMAIN, OPTION_ENABLE_ADVANCED_DIAGNOSTICS
 from .coordinator import SiloDataUpdateCoordinator
 
 
@@ -157,9 +157,14 @@ async def async_setup_entry(
         ),
         SiloPlaybackCountSensor(coordinator, entry, "transcodes"),
         SiloPlaybackCountSensor(coordinator, entry, "direct_play"),
-        SiloApiResponseTimeSensor(coordinator, entry),
-        SiloLastUpdateSensor(coordinator, entry),
     ]
+    if entry.options.get(OPTION_ENABLE_ADVANCED_DIAGNOSTICS, False):
+        entities.extend(
+            (
+                SiloApiResponseTimeSensor(coordinator, entry),
+                SiloLastUpdateSensor(coordinator, entry),
+            )
+        )
     if coordinator.enable_calendar:
         entities.extend(
             SiloCalendarSensor(coordinator, entry, metric)
@@ -287,6 +292,8 @@ class SiloReportMetricSensor(SiloBaseSensor):
         self._attr_native_unit_of_measurement = unit
         self._attr_state_class = state_class
         self._attr_device_class = device_class
+        if report_key in {"build_info", "server_status"}:
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
     def native_value(self) -> str | int | float | None:
@@ -426,6 +433,8 @@ class SiloProfileViewingStatisticsSensor(SiloBaseSensor):
 
 
 class SiloDownloadMetricSensor(SiloBaseSensor):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
     _NAMES = {
         "active": "Active Downloads",
         "pending": "Pending Downloads",
@@ -482,6 +491,8 @@ class SiloDownloadMetricSensor(SiloBaseSensor):
 
 
 class SiloDownloadProgressSensor(SiloBaseSensor):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
     def __init__(
         self,
         coordinator: SiloDataUpdateCoordinator,
@@ -546,6 +557,8 @@ class SiloDownloadProgressSensor(SiloBaseSensor):
 
 
 class SiloTranscodeMetricSensor(SiloBaseSensor):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
     _NAMES = {
         "pending": "Pending Transcodes",
         "active": "Active Download Transcode Preparations",
@@ -626,6 +639,8 @@ def _download_preparations_complete(report: dict[str, Any]) -> bool:
 
 
 class SiloScanMetricSensor(SiloBaseSensor):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
     _NAMES = {
         "pending": "Pending Scan Jobs",
         "running": "Running Background Jobs",
@@ -759,6 +774,8 @@ class SiloScanMetricSensor(SiloBaseSensor):
 
 
 class SiloLibraryScanMetricSensor(SiloBaseSensor):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
     _NAMES = {
         "pending": "Pending Scan Count",
         "running": "Running Scan Count",
@@ -950,6 +967,8 @@ class SiloHighestResolutionSensor(SiloBaseSensor):
 
 
 class SiloLastCompletedScanSensor(SiloBaseSensor):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
     def __init__(
         self,
         coordinator: SiloDataUpdateCoordinator,
@@ -1150,6 +1169,8 @@ class SiloPlaybackCountSensor(SiloBaseSensor):
 
 
 class SiloApiResponseTimeSensor(SiloBaseSensor):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
     def __init__(
         self,
         coordinator: SiloDataUpdateCoordinator,
@@ -1167,6 +1188,8 @@ class SiloApiResponseTimeSensor(SiloBaseSensor):
 
 
 class SiloLastUpdateSensor(SiloBaseSensor):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
     def __init__(
         self,
         coordinator: SiloDataUpdateCoordinator,
@@ -1204,6 +1227,8 @@ class SiloLibraryItemCountSensor(SiloBaseSensor):
 
 
 class SiloLibraryLastScanSensor(SiloBaseSensor):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
     def __init__(
         self,
         coordinator: SiloDataUpdateCoordinator,
@@ -1235,6 +1260,8 @@ class SiloLibraryLastScanSensor(SiloBaseSensor):
 
 
 class SiloLibraryRealtimeMonitoringStateSensor(SiloBaseSensor):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
     def __init__(
         self,
         coordinator: SiloDataUpdateCoordinator,

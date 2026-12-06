@@ -17,6 +17,7 @@ from .const import (
     CONF_URL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    OPTION_ENABLE_ADVANCED_DIAGNOSTICS,
     OPTION_ENABLE_CALENDAR,
     OPTION_SCAN_INTERVAL,
 )
@@ -296,6 +297,12 @@ class SiloOptionsFlow(config_entries.OptionsFlow):
                     vol.Optional(
                         OPTION_ENABLE_CALENDAR,
                         default=options.get(OPTION_ENABLE_CALENDAR, True),
+                    ): bool,
+                    vol.Optional(
+                        OPTION_ENABLE_ADVANCED_DIAGNOSTICS,
+                        default=options.get(
+                            OPTION_ENABLE_ADVANCED_DIAGNOSTICS, False
+                        ),
                     ): bool,
                 }
             ),
