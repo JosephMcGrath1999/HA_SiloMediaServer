@@ -44,6 +44,9 @@ is displayed by Home Assistant 2026.3 and newer.
 - Download status and preparation metrics, background job counts, scan status,
   and per-library scan queues
 - API response time and last successful API update
+- Silo event entity for new/removed media, file changes, request lifecycle
+  notifications, and profile release notifications. Media events include
+  `media_name`, `poster_url`, and `episode_name` when available.
 - Optional upcoming movie and episode calendar sensors with release attributes
 - Library discovery
 - Native Home Assistant Media browser for movies, TV shows, collections, and
@@ -116,6 +119,10 @@ API keys begin with `sa_` and act as the account or profile that owns them.
 Keys have the same role and scope restrictions as that account. The integration
 discovers profiles through `/api/v2/profiles` and sends the selected profile ID
 in `X-Profile-Id` on subsequent requests.
+
+The Silo Events entity listens to the Silo realtime socket. New-media catalog
+events require an administrator monitoring key; request and release
+notifications require the selected profile's notification permissions.
 
 ## Supported API areas
 

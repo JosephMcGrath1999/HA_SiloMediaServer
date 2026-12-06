@@ -11,6 +11,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import SiloApiClient, SiloApiError, SiloAuthError
+from .catalog_utils import merge_recent_catalog_pages
 from .const import DOMAIN
 
 
@@ -118,7 +119,7 @@ class SiloDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 *(
                     self.api.get_catalog_page(
                         media_type=media_type,
-                        limit=1,
+                        limit=5,
                         sort="-added_at",
                     )
                     for media_type in catalog_types
@@ -133,13 +134,11 @@ class SiloDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 for media_type, page in zip(catalog_types, catalog_pages)
             }
             (
-                recent_page,
                 favorites_count,
                 watchlist_count,
                 catalog_filters,
                 download_counts,
             ) = await asyncio.gather(
-                self.api.get_catalog_page(limit=5, sort="-added_at"),
                 self.api.get_personal_list_count("favorites"),
                 self.api.get_personal_list_count("watchlist"),
                 self.api.get_catalog_filters(),
@@ -188,7 +187,10 @@ class SiloDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "catalog_counts": catalog_counts,
             "library_counts": library_counts,
             "latest_by_type": latest_by_type,
-            "recent_additions": recent_page["items"],
+            "recent_additions": merge_recent_catalog_pages(
+                catalog_pages,
+                limit=5,
+            ),
             "catalog_filters": catalog_filters,
             "personal_list_counts": {
                 "favorites": favorites_count,

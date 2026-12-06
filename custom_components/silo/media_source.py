@@ -25,6 +25,7 @@ except ImportError:
     SearchMediaQuery = Any
 
 from .api import SiloApiError, SiloAuthError
+from .artwork import artwork_url
 from .const import DOMAIN
 
 _PAGE_SIZE = 50
@@ -67,18 +68,6 @@ def _year_title(item: dict[str, Any]) -> str:
         if isinstance(year, int) and not isinstance(year, bool) and year > 0
         else title
     )
-
-
-def _artwork(item: dict[str, Any], base_url: str) -> str | None:
-    for key in ("poster_url", "still_url", "series_poster_url", "backdrop_url"):
-        url = item.get(key)
-        if not isinstance(url, str):
-            continue
-        if url.startswith(("https://", "http://")):
-            return url
-        if url.startswith("/") and not url.startswith("//"):
-            return f"{base_url.rstrip('/')}{url}"
-    return None
 
 
 def _browse(
@@ -430,7 +419,7 @@ class SiloMediaSource(MediaSource):
                         media_class=MediaClass.TV_SHOW,
                         media_content_type="tvshow",
                         can_expand=True,
-                        thumbnail=_artwork(media, entry_data["api"].base_url),
+                        thumbnail=artwork_url(media, entry_data["api"].base_url),
                     )
                 )
             elif item_type == "episode" or media_type == "episode":
@@ -454,7 +443,7 @@ class SiloMediaSource(MediaSource):
                         media_class=MediaClass.MOVIE,
                         media_content_type="movie",
                         can_expand=True,
-                        thumbnail=_artwork(media, entry_data["api"].base_url),
+                        thumbnail=artwork_url(media, entry_data["api"].base_url),
                     )
                 )
 
@@ -566,7 +555,7 @@ class SiloMediaSource(MediaSource):
                 media_class=MediaClass.SEASON,
                 media_content_type="season",
                 can_expand=True,
-                thumbnail=_artwork(season, entry_data["api"].base_url),
+                thumbnail=artwork_url(season, entry_data["api"].base_url),
             )
             for season in seasons
         ]
@@ -642,7 +631,7 @@ class SiloMediaSource(MediaSource):
             title=title,
             media_class=MediaClass.EPISODE,
             media_content_type="episode",
-            thumbnail=_artwork(episode, base_url),
+            thumbnail=artwork_url(episode, base_url),
         )
 
     async def _browse_collections(
@@ -723,7 +712,7 @@ class SiloMediaSource(MediaSource):
             media_class=MediaClass.DIRECTORY,
             media_content_type="directory",
             can_expand=True,
-            thumbnail=_artwork(collection, base_url),
+            thumbnail=artwork_url(collection, base_url),
         )
 
     async def _browse_item_detail(
@@ -760,7 +749,7 @@ class SiloMediaSource(MediaSource):
             media_class=MediaClass.MOVIE,
             media_content_type="movie",
             can_expand=bool(children),
-            thumbnail=_artwork(response, entry_data["api"].base_url),
+            thumbnail=artwork_url(response, entry_data["api"].base_url),
             children=children,
         )
 
@@ -821,7 +810,7 @@ class SiloMediaSource(MediaSource):
                             media_class=media_class,
                             media_content_type=content_type,
                             can_expand=True,
-                            thumbnail=_artwork(media, entry_data["api"].base_url),
+                            thumbnail=artwork_url(media, entry_data["api"].base_url),
                         )
                     )
             return SearchMedia(result=results)
