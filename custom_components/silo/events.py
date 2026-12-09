@@ -206,6 +206,10 @@ async def async_iter_events(
                     raise SiloEventSubscriptionError(
                         f"Silo did not grant the {channel} event channel"
                     )
+                if frame.get("required_action") == "subscribe":
+                    await websocket.send_json(
+                        {"type": "subscribe", "channels": [channel]}
+                    )
             elif frame_type == "subscribed":
                 accepted = frame.get("channels")
                 if not isinstance(accepted, list) or channel not in accepted:

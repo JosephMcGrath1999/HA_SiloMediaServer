@@ -135,12 +135,16 @@ class FakeApi:
 class FakeWebSocket:
     def __init__(self, frames):
         self.frames = frames
+        self.sent_json = []
 
     async def __aenter__(self):
         return self
 
     async def __aexit__(self, exc_type, exc_value, traceback):
         return False
+
+    async def send_json(self, data):
+        self.sent_json.append(data)
 
     def __aiter__(self):
         async def frames():
@@ -198,6 +202,42 @@ class SiloEventSocketTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             options["protocols"],
             ("silo.events.v2", "silo.ticket.one-time"),
+        )
+        self.assertEqual(len(frames), 1)
+        self.assertEqual(session.websocket.sent_json, [])
+
+    async def test_subscribes_when_server_requires_subscribe_frame(self):
+        api = FakeApi()
+        session = FakeSession(
+            [
+                {
+                    "type": "hello",
+                    "available_channels": ["catalog"],
+                    "required_action": "subscribe",
+                },
+                {"type": "subscribed", "channels": ["catalog"]},
+                {
+                    "type": "event",
+                    "channel": "catalog",
+                    "event": "catalog.item.changed",
+                    "data": {"change": "added"},
+                },
+            ]
+        )
+
+        frames = [
+            frame
+            async for frame in async_iter_events(
+                api,
+                session,
+                "catalog",
+                include_profile=False,
+            )
+        ]
+
+        self.assertEqual(
+            session.websocket.sent_json,
+            [{"type": "subscribe", "channels": ["catalog"]}],
         )
         self.assertEqual(len(frames), 1)
 

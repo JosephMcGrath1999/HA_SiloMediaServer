@@ -67,7 +67,9 @@ class SiloEventEntity(EventEntity):
         self._api = api
         self._session = session
         self._coordinator = coordinator
+        self._entry = entry
         self._media_cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        self._fallback_seen_ids: set[str] = set()
         self._tasks: list[asyncio.Task[None]] = []
         self._attr_name = "Silo Events"
         self._attr_unique_id = f"{entry.entry_id}_events"
@@ -80,6 +82,24 @@ class SiloEventEntity(EventEntity):
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
+        try:
+            capabilities = await self._api.get_events_capabilities()
+        except (SiloAuthError, SiloApiError) as err:
+            _LOGGER.warning(
+                "Silo realtime event capabilities are unavailable: %s; "
+                "using catalog polling fallback",
+                err,
+            )
+            self._start_catalog_polling_fallback()
+            return
+
+        if capabilities.get("allowed") is not True:
+            _LOGGER.warning(
+                "Silo realtime event permissions are denied; using catalog polling fallback"
+            )
+            self._start_catalog_polling_fallback()
+            return
+
         self._tasks = [
             self.hass.async_create_task(
                 self._run_channel("catalog", include_profile=False)
@@ -88,6 +108,55 @@ class SiloEventEntity(EventEntity):
                 self._run_channel("notifications", include_profile=True)
             ),
         ]
+
+    def _start_catalog_polling_fallback(self) -> None:
+        for item in self._coordinator.data.get("recent_additions", []):
+            if not isinstance(item, dict):
+                continue
+            content_id = item.get("content_id")
+            if not isinstance(content_id, str):
+                item_id = item.get("id")
+                content_id = str(item_id) if item_id is not None else None
+            if content_id:
+                self._fallback_seen_ids.add(content_id)
+
+        remove_listener = self._coordinator.async_add_listener(
+            self._catalog_fallback_updated
+        )
+        if hasattr(self, "_entry"):
+            self._entry.async_on_unload(remove_listener)
+
+    def _catalog_fallback_updated(self) -> None:
+        self.hass.async_create_task(self._async_catalog_fallback_updated())
+
+    async def _async_catalog_fallback_updated(self) -> None:
+        recent = self._coordinator.data.get("recent_additions", [])
+        if not isinstance(recent, list):
+            return
+
+        for item in reversed(recent):
+            if not isinstance(item, dict):
+                continue
+            content_id = item.get("content_id")
+            if not isinstance(content_id, str):
+                item_id = item.get("id")
+                content_id = str(item_id) if item_id is not None else None
+            if not content_id or content_id in self._fallback_seen_ids:
+                continue
+
+            self._fallback_seen_ids.add(content_id)
+            attributes = dict(item)
+            attributes.update(
+                {
+                    "change": "added",
+                    "content_id": content_id,
+                    "silo_channel": "catalog",
+                    "silo_event": "catalog.item.changed",
+                }
+            )
+            await self._async_add_media_details(attributes)
+            self._trigger_event("media_added", attributes)
+            self.async_write_ha_state()
 
     async def async_will_remove_from_hass(self) -> None:
         for task in self._tasks:

@@ -223,6 +223,28 @@ class SiloApiTests(unittest.IsolatedAsyncioTestCase):
             ),
         )
 
+    async def test_events_capabilities_use_profile_header_and_endpoint(self):
+        session = FakeSession(
+            {
+                "allowed": False,
+                "state": "available",
+                "channels": ["catalog", "notifications"],
+            }
+        )
+        api = SiloApiClient(session, "https://silo.invalid", "secret", "profile")
+
+        capabilities = await api.get_events_capabilities()
+
+        self.assertFalse(capabilities["allowed"])
+        self.assertEqual(
+            session.calls[0][:2],
+            ("GET", "https://silo.invalid/api/v2/events/capabilities"),
+        )
+        self.assertEqual(
+            session.calls[0][2]["headers"]["X-Profile-Id"],
+            "profile",
+        )
+
     async def test_realtime_monitoring_rejects_malformed_status(self):
         api = SiloApiClient(
             FakeSession(

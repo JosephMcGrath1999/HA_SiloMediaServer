@@ -158,6 +158,15 @@ class SiloApiClient:
             raise SiloApiError("Silo profiles response is not an object")
         return response
 
+    async def get_events_capabilities(self) -> dict[str, Any]:
+        response = await self.request(
+            "GET",
+            "/api/v2/events/capabilities",
+        )
+        if not isinstance(response, dict):
+            raise SiloApiError("Silo events capabilities response is not an object")
+        return response
+
     async def get_admin_capabilities(self) -> dict[str, Any]:
         try:
             return await self.request("GET", "/api/v2/admin/sessions/capabilities")
