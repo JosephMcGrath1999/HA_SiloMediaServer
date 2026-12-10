@@ -3,8 +3,8 @@ blueprint:
   name: Silo Media Server - Event Notifications
   description: >-
     Rich notifications for Silo Media Server events.
-    Supports multiple notification targets, event filtering,
-    media-specific messages, custom notification styling and poster artwork.
+    Supports Android Companion App notifications and Android TV / Fire TV,
+    event filtering, media-specific messages, custom styling and poster artwork.
   domain: automation
 
   input:
@@ -51,13 +51,19 @@ blueprint:
             - label: Unclassified event
               value: silo_event
 
-    notify_target:
-      name: Notification destinations
-      description: Select one or more notification devices.
+    # --------------------------------------------------
+    # Mobile Companion App configuration
+    # --------------------------------------------------
+
+    mobile_notify_action:
+      name: Mobile notification action
+      description: >-
+        Enter a Companion App action, e.g. notify.mobile_app_your_phone.
+        You can also use a notification group such as notify.ALL_DEVICES.
+        Leave empty to disable mobile notifications.
+      default: ""
       selector:
-        entity:
-          domain: notify
-          multiple: true
+        text:
 
     attach_poster:
       name: Attach poster artwork
@@ -67,29 +73,107 @@ blueprint:
         boolean:
 
     notification_channel:
-      name: Notification channel
+      name: Mobile notification channel
       description: Android notification channel name.
       default: Silo Media Server
       selector:
         text:
 
     custom_icon:
-      name: Custom notification icon
+      name: Mobile notification icon
       description: >-
-        Material Design Icon. Leave empty to use the event-specific icon.
+        Material Design Icon for the Android status bar or iOS notification.
+        Leave empty to use the event-specific icon.
         Example: mdi:movie
       default: ""
       selector:
         text:
 
     custom_colour:
-      name: Custom notification colour
+      name: Mobile notification colour
       description: >-
-        Hex colour. Leave empty to use the event-specific colour.
+        Hex colour for the notification.
+        Leave empty to use the event-specific colour.
         Example: #2196F3
       default: ""
       selector:
         text:
+
+    # --------------------------------------------------
+    # Android TV / Fire TV configuration
+    # --------------------------------------------------
+
+    tv_notify_target:
+      name: TV notification destinations
+      description: Select one or more Android TV / Fire TV notify entities.
+      default: []
+      selector:
+        entity:
+          domain: notify
+          multiple: true
+
+    tv_background_colour:
+      name: TV notification background colour
+      description: Background colour used for TV notifications.
+      default: black
+      selector:
+        select:
+          options:
+            - label: Black
+              value: black
+            - label: Grey
+              value: grey
+            - label: Indigo
+              value: indigo
+            - label: Green
+              value: green
+            - label: Red
+              value: red
+            - label: Cyan
+              value: cyan
+            - label: Teal
+              value: teal
+            - label: Amber
+              value: amber
+            - label: Pink
+              value: pink
+
+    tv_fontsize:
+      name: TV notification font size
+      default: medium
+      selector:
+        select:
+          options:
+            - label: Small
+              value: small
+            - label: Medium
+              value: medium
+            - label: Large
+              value: large
+            - label: Maximum
+              value: max
+
+    tv_transparency:
+      name: TV notification transparency
+      description: Background transparency percentage.
+      default: 0
+      selector:
+        select:
+          options:
+            - label: Opaque
+              value: 0
+            - label: 25%
+              value: 25
+            - label: 50%
+              value: 50
+            - label: 75%
+              value: 75
+            - label: Fully transparent
+              value: 100
+
+    # --------------------------------------------------
+    # Shared message configuration
+    # --------------------------------------------------
 
     custom_title:
       name: Custom notification title
@@ -113,14 +197,11 @@ triggers:
       event_type: !input event_types
 
 actions:
-
   # --------------------------------------------------
   # 1. Extract event information
   # --------------------------------------------------
 
   - variables:
-      event_attributes: "{{ trigger.to_state.attributes }}"
-
       silo_event_type: "{{ trigger.to_state.state }}"
 
       media_type: >-
@@ -138,11 +219,8 @@ actions:
            or trigger.to_state.attributes.get('episode_title')
            or '' }}
 
-      season_number: >-
-        {{ trigger.to_state.attributes.get('season_number') }}
-
-      episode_number: >-
-        {{ trigger.to_state.attributes.get('episode_number') }}
+      season_number: "{{ trigger.to_state.attributes.get('season_number') }}"
+      episode_number: "{{ trigger.to_state.attributes.get('episode_number') }}"
 
       poster_url: >-
         {% if media_type == 'episode' %}
@@ -158,19 +236,25 @@ actions:
            or '' }}
 
       attach_poster: !input attach_poster
+      mobile_notify_action: !input mobile_notify_action
+      tv_notify_target: !input tv_notify_target
+
       notification_channel: !input notification_channel
       custom_icon: !input custom_icon
       custom_colour: !input custom_colour
       custom_title: !input custom_title
       custom_message: !input custom_message
 
+      tv_background_colour: !input tv_background_colour
+      tv_fontsize: !input tv_fontsize
+      tv_transparency: !input tv_transparency
+
   # --------------------------------------------------
-  # 2. Set default notification values and styling
+  # 2. Default notification styling
   # --------------------------------------------------
 
   - variables:
       notification_title: "{{ media_title }}"
-
       notification_message: "A Silo Media Server event has occurred."
 
       notification_icon: >-
@@ -208,11 +292,10 @@ actions:
         {{ custom_colour | trim if custom_colour | trim else colours.get(silo_event_type, '#607D8B') }}
 
   # --------------------------------------------------
-  # 3. Build notification content
+  # 3. Build event-specific notification content
   # --------------------------------------------------
 
   - choose:
-
       # Episode available
       - conditions:
           - condition: template
@@ -297,7 +380,6 @@ actions:
                   - variables:
                       notification_title: "📺 {{ media_title }}"
                       notification_message: "A new TV series has been added to your library."
-
             default:
               - variables:
                   notification_title: "🎬 {{ media_title }}"
@@ -359,40 +441,84 @@ actions:
         {{ custom_message if custom_message | trim else notification_message }}
 
   # --------------------------------------------------
-  # 5. Send notification with optional poster
+  # 5. Send mobile Companion App notification
   # --------------------------------------------------
 
   - choose:
       - conditions:
           - condition: template
-            value_template: >-
-              {{ attach_poster and poster_url | trim | length > 0 }}
+            value_template: "{{ mobile_notify_action | trim != '' }}"
         sequence:
-          - action: notify.send_message
-            target:
-              entity_id: !input notify_target
-            data:
-              title: "{{ final_title }}"
-              message: "{{ final_message }}"
-              data:
-                channel: "{{ notification_channel }}"
-                notification_icon: "{{ notification_icon }}"
-                notification_icon_color: "#FFFFFF"
-                color: "{{ notification_colour }}"
-                image: "{{ poster_url }}"
+          - choose:
+              # Mobile notification with poster
+              - conditions:
+                  - condition: template
+                    value_template: >-
+                      {{ attach_poster and poster_url | trim | length > 0 }}
+                sequence:
+                  - action: "{{ mobile_notify_action }}"
+                    data:
+                      title: "{{ final_title }}"
+                      message: "{{ final_message }}"
+                      data:
+                        channel: "{{ notification_channel }}"
+                        notification_icon: "{{ notification_icon }}"
+                        notification_icon_color: "#FFFFFF"
+                        color: "{{ notification_colour }}"
+                        image: "{{ poster_url }}"
 
-    default:
-      - action: notify.send_message
-        target:
-          entity_id: !input notify_target
-        data:
-          title: "{{ final_title }}"
-          message: "{{ final_message }}"
-          data:
-            channel: "{{ notification_channel }}"
-            notification_icon: "{{ notification_icon }}"
-            notification_icon_color: "#FFFFFF"
-            color: "{{ notification_colour }}"
+            # Mobile notification without poster
+            default:
+              - action: "{{ mobile_notify_action }}"
+                data:
+                  title: "{{ final_title }}"
+                  message: "{{ final_message }}"
+                  data:
+                    channel: "{{ notification_channel }}"
+                    notification_icon: "{{ notification_icon }}"
+                    notification_icon_color: "#FFFFFF"
+                    color: "{{ notification_colour }}"
+
+  # --------------------------------------------------
+  # 6. Send Android TV / Fire TV notification
+  # --------------------------------------------------
+
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ tv_notify_target | count > 0 }}"
+        sequence:
+          - choose:
+              # TV notification with poster
+              - conditions:
+                  - condition: template
+                    value_template: >-
+                      {{ attach_poster and poster_url | trim | length > 0 }}
+                sequence:
+                  - action: nfandroidtv.send_message
+                    target:
+                      entity_id: "{{ tv_notify_target }}"
+                    data:
+                      title: "{{ final_title }}"
+                      message: "{{ final_message }}"
+                      image:
+                        media_content_id: "{{ poster_url }}"
+                        media_content_type: image/jpeg
+                      background_color: "{{ tv_background_colour }}"
+                      fontsize: "{{ tv_fontsize }}"
+                      transparency: "{{ tv_transparency }}"
+
+            # TV notification without poster
+            default:
+              - action: nfandroidtv.send_message
+                target:
+                  entity_id: "{{ tv_notify_target }}"
+                data:
+                  title: "{{ final_title }}"
+                  message: "{{ final_message }}"
+                  background_color: "{{ tv_background_colour }}"
+                  fontsize: "{{ tv_fontsize }}"
+                  transparency: "{{ tv_transparency }}"
 
 mode: queued
 max: 10
