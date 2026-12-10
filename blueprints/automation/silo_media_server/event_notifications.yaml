@@ -1,0 +1,347 @@
+
+blueprint:
+  name: Silo Media Server - Event Notifications
+  description: >-
+    Rich notifications for Silo Media Server events.
+    Supports multiple notification targets, event filtering,
+    media-specific messages and optional poster artwork.
+  domain: automation
+  min_version: 2026.4.0
+
+  input:
+    silo_event_entity:
+      name: Silo Events entity
+      description: Select the Silo Media Server event entity.
+      selector:
+        entity:
+          domain: event
+
+    event_types:
+      name: Events to notify about
+      description: Select the event types to receive notifications for.
+      default:
+        - media_added
+        - request_fulfilled
+        - episode_available
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Media added
+              value: media_added
+            - label: Media removed
+              value: media_removed
+            - label: Media files changed
+              value: media_files_changed
+            - label: Media metadata updated
+              value: media_metadata_updated
+            - label: Request submitted
+              value: request_submitted
+            - label: Request approved
+              value: request_approved
+            - label: Request declined
+              value: request_declined
+            - label: Request fulfilled
+              value: request_fulfilled
+            - label: Episode available
+              value: episode_available
+            - label: Watchlist available
+              value: watchlist_available
+            - label: Other notification
+              value: notification
+            - label: Unclassified event
+              value: silo_event
+
+    notify_target:
+      name: Notification destinations
+      description: Select one or more notify entities.
+      selector:
+        entity:
+          domain: notify
+          multiple: true
+
+    attach_poster:
+      name: Attach poster artwork
+      description: Attach the media poster when available.
+      default: true
+      selector:
+        boolean:
+
+    custom_title:
+      name: Custom notification title
+      description: Optional fixed title. Leave empty for automatic titles.
+      default: ""
+      selector:
+        text:
+
+    custom_message:
+      name: Custom notification message
+      description: Optional fixed message. Leave empty for automatic messages.
+      default: ""
+      selector:
+        text:
+
+triggers:
+  - trigger: event.received
+    target:
+      entity_id: !input silo_event_entity
+    options:
+      event_type: !input event_types
+
+actions:
+
+  # --------------------------------------------------
+  # 1. Extract all event information
+  # --------------------------------------------------
+
+  - variables:
+      event_attributes: "{{ trigger.to_state.attributes }}"
+
+      silo_event_type: >-
+        {{ trigger.to_state.attributes.get('event_type', '') }}
+
+      media_type: >-
+        {% set value = trigger.to_state.attributes.get('type', '') | lower %}
+        {{ value if value in ['movie', 'series', 'episode'] else '' }}
+
+      media_title: >-
+        {{ trigger.to_state.attributes.get('media_name')
+           or trigger.to_state.attributes.get('series_title')
+           or trigger.to_state.attributes.get('title')
+           or 'Unknown media' }}
+
+      episode_title: >-
+        {{ trigger.to_state.attributes.get('episode_name')
+           or trigger.to_state.attributes.get('episode_title')
+           or '' }}
+
+      season_number: >-
+        {{ trigger.to_state.attributes.get('season_number') }}
+
+      episode_number: >-
+        {{ trigger.to_state.attributes.get('episode_number') }}
+
+      poster_url: >-
+        {% if media_type == 'episode' %}
+          {{ trigger.to_state.attributes.get('series_poster_url')
+             or trigger.to_state.attributes.get('poster_url', '') }}
+        {% else %}
+          {{ trigger.to_state.attributes.get('poster_url', '') }}
+        {% endif %}
+
+      event_message: >-
+        {{ trigger.to_state.attributes.get('message')
+           or trigger.to_state.attributes.get('description')
+           or '' }}
+
+      attach_poster: !input attach_poster
+      custom_title: !input custom_title
+      custom_message: !input custom_message
+
+  # --------------------------------------------------
+  # 2. Set default notification values
+  # --------------------------------------------------
+
+  - variables:
+      notification_title: "{{ media_title }}"
+      notification_message: >-
+        A Silo Media Server event has occurred.
+
+      notification_icon: >-
+        {% set icons = {
+          'media_added': '🎬',
+          'media_removed': '🗑️',
+          'media_files_changed': '🔄',
+          'media_metadata_updated': 'ℹ️',
+          'request_submitted': '📥',
+          'request_approved': '✅',
+          'request_declined': '❌',
+          'request_fulfilled': '🎉',
+          'episode_available': '📺',
+          'watchlist_available': '⭐',
+          'notification': '🔔',
+          'silo_event': 'ℹ️'
+        } %}
+        {{ icons.get(silo_event_type, '🎬') }}
+
+  # --------------------------------------------------
+  # 3. Build notification based on event type
+  # --------------------------------------------------
+
+  - choose:
+
+      # Episode available
+      - conditions:
+          - condition: template
+            value_template: "{{ silo_event_type == 'episode_available' }}"
+        sequence:
+          - variables:
+              notification_title: "📺 {{ media_title }}"
+              notification_message: >-
+                {% if episode_title %}
+                  {{ episode_title }}
+                {% else %}
+                  A new episode
+                {% endif %}
+                {% if season_number not in [none, ''] and episode_number not in [none, ''] %}
+                  (S{{ '%02d' | format(season_number | int) }}E{{ '%02d' | format(episode_number | int) }})
+                {% endif %}
+                is now available.
+
+      # Request submitted
+      - conditions:
+          - condition: template
+            value_template: "{{ silo_event_type == 'request_submitted' }}"
+        sequence:
+          - variables:
+              notification_title: "📥 {{ media_title }}"
+              notification_message: "A new media request has been submitted."
+
+      # Request approved
+      - conditions:
+          - condition: template
+            value_template: "{{ silo_event_type == 'request_approved' }}"
+        sequence:
+          - variables:
+              notification_title: "✅ {{ media_title }}"
+              notification_message: "Your media request has been approved."
+
+      # Request declined
+      - conditions:
+          - condition: template
+            value_template: "{{ silo_event_type == 'request_declined' }}"
+        sequence:
+          - variables:
+              notification_title: "❌ {{ media_title }}"
+              notification_message: "Your media request has been declined."
+
+      # Request fulfilled
+      - conditions:
+          - condition: template
+            value_template: "{{ silo_event_type == 'request_fulfilled' }}"
+        sequence:
+          - variables:
+              notification_title: "🎉 {{ media_title }}"
+              notification_message: "Your requested media is now available!"
+
+      # Watchlist available
+      - conditions:
+          - condition: template
+            value_template: "{{ silo_event_type == 'watchlist_available' }}"
+        sequence:
+          - variables:
+              notification_title: "⭐ {{ media_title }}"
+              notification_message: "An item on your watchlist is now available!"
+
+      # Media added
+      - conditions:
+          - condition: template
+            value_template: "{{ silo_event_type == 'media_added' }}"
+        sequence:
+          - choose:
+              - conditions:
+                  - condition: template
+                    value_template: "{{ media_type == 'movie' }}"
+                sequence:
+                  - variables:
+                      notification_title: "🎬 {{ media_title }}"
+                      notification_message: "A new movie has been added to your library."
+
+              - conditions:
+                  - condition: template
+                    value_template: "{{ media_type == 'series' }}"
+                sequence:
+                  - variables:
+                      notification_title: "📺 {{ media_title }}"
+                      notification_message: "A new TV series has been added to your library."
+
+            default:
+              - variables:
+                  notification_title: "🎬 {{ media_title }}"
+                  notification_message: "New media has been added to your library."
+
+      # Media removed
+      - conditions:
+          - condition: template
+            value_template: "{{ silo_event_type == 'media_removed' }}"
+        sequence:
+          - variables:
+              notification_title: "🗑️ {{ media_title }}"
+              notification_message: >-
+                {% if media_type == 'movie' %}
+                  This movie has been removed from your library.
+                {% elif media_type == 'series' %}
+                  This TV series has been removed from your library.
+                {% else %}
+                  This media has been removed from your library.
+                {% endif %}
+
+      # Media files changed
+      - conditions:
+          - condition: template
+            value_template: "{{ silo_event_type == 'media_files_changed' }}"
+        sequence:
+          - variables:
+              notification_title: "🔄 {{ media_title }}"
+              notification_message: "The media files have changed."
+
+      # Metadata updated
+      - conditions:
+          - condition: template
+            value_template: "{{ silo_event_type == 'media_metadata_updated' }}"
+        sequence:
+          - variables:
+              notification_title: "ℹ️ {{ media_title }}"
+              notification_message: "The media metadata has been updated."
+
+      # Generic notification
+      - conditions:
+          - condition: template
+            value_template: "{{ silo_event_type in ['notification', 'silo_event'] }}"
+        sequence:
+          - variables:
+              notification_title: "🔔 {{ media_title }}"
+              notification_message: >-
+                {{ event_message or 'A Silo Media Server notification occurred.' }}
+
+  # --------------------------------------------------
+  # 4. Apply custom overrides
+  # --------------------------------------------------
+
+  - variables:
+      final_title: >-
+        {{ custom_title if custom_title | trim else notification_title }}
+
+      final_message: >-
+        {{ custom_message if custom_message | trim else notification_message }}
+
+  # --------------------------------------------------
+  # 5. Send notifications
+  # --------------------------------------------------
+
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: >-
+              {{ attach_poster and poster_url | trim | length > 0 }}
+        sequence:
+          - action: notify.send_message
+            target:
+              entity_id: !input notify_target
+            data:
+              title: "{{ final_title }}"
+              message: "{{ final_message }}"
+              data:
+                image: "{{ poster_url }}"
+
+    default:
+      - action: notify.send_message
+        target:
+          entity_id: !input notify_target
+        data:
+          title: "{{ final_title }}"
+          message: "{{ final_message }}"
+
+mode: queued
+max: 10
+max_exceeded: silent
