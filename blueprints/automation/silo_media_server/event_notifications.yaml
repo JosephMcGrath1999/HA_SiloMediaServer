@@ -1,23 +1,20 @@
 
 blueprint:
   name: Silo Media Server - Event Notifications
-  description: >-
-    Rich notifications for Silo Media Server events.
-    Supports Android Companion App notifications and Android TV / Fire TV,
-    event filtering, media-specific messages, custom styling and poster artwork.
+  description: >
+    Sends formatted notifications for Silo Media Server events
+    to Android Companion App and Android TV / Fire TV.
   domain: automation
 
   input:
     silo_event_entity:
       name: Silo Events entity
-      description: Select the Silo Media Server event entity.
       selector:
         entity:
           domain: event
 
     event_types:
       name: Events to notify about
-      description: Select the event types to receive notifications for.
       default:
         - media_added
         - request_fulfilled
@@ -51,12 +48,10 @@ blueprint:
             - label: Unclassified event
               value: silo_event
 
-    # Mobile Companion App configuration
     mobile_notify_action:
       name: Mobile notification action
-      description: >-
-        Enter a Companion App action, e.g. notify.mobile_app_your_phone.
-        You can also use a notification group.
+      description: >
+        Example: notify.mobile_app_joseph_s23_ultra.
         Leave empty to disable mobile notifications.
       default: ""
       selector:
@@ -64,42 +59,32 @@ blueprint:
 
     attach_poster:
       name: Attach poster artwork
-      description: Attach the media poster when available.
       default: true
       selector:
         boolean:
 
     notification_channel:
       name: Mobile notification channel
-      description: Android notification channel name.
       default: Silo Media Server
       selector:
         text:
 
     custom_icon:
-      name: Mobile notification icon
-      description: >-
-        Material Design Icon for the notification.
-        Leave empty to use the event-specific icon.
-        Example: mdi:movie
+      name: Custom notification icon
+      description: Leave empty to use the event-specific icon.
       default: ""
       selector:
         text:
 
     custom_colour:
-      name: Mobile notification colour
-      description: >-
-        Hex colour for the notification.
-        Leave empty to use the event-specific colour.
-        Example: #2196F3
+      name: Custom notification colour
+      description: Leave empty to use the event-specific colour.
       default: ""
       selector:
         text:
 
-    # Android TV / Fire TV configuration
     tv_notify_target:
       name: TV notification destinations
-      description: Select one or more Android TV / Fire TV notify entities.
       default: []
       selector:
         entity:
@@ -108,29 +93,19 @@ blueprint:
 
     tv_background_colour:
       name: TV notification background colour
-      description: Background colour used for TV notifications.
       default: black
       selector:
         select:
           options:
-            - label: Black
-              value: black
-            - label: Grey
-              value: grey
-            - label: Indigo
-              value: indigo
-            - label: Green
-              value: green
-            - label: Red
-              value: red
-            - label: Cyan
-              value: cyan
-            - label: Teal
-              value: teal
-            - label: Amber
-              value: amber
-            - label: Pink
-              value: pink
+            - black
+            - grey
+            - indigo
+            - green
+            - red
+            - cyan
+            - teal
+            - amber
+            - pink
 
     tv_fontsize:
       name: TV notification font size
@@ -138,18 +113,13 @@ blueprint:
       selector:
         select:
           options:
-            - label: Small
-              value: small
-            - label: Medium
-              value: medium
-            - label: Large
-              value: large
-            - label: Maximum
-              value: max
+            - small
+            - medium
+            - large
+            - max
 
     tv_transparency:
       name: TV notification transparency
-      description: Background transparency percentage.
       default: "0"
       selector:
         select:
@@ -165,7 +135,6 @@ blueprint:
             - label: Fully transparent
               value: "100"
 
-    # Shared message configuration
     custom_title:
       name: Custom notification title
       description: Leave empty to use the automatically generated title.
@@ -189,47 +158,25 @@ triggers:
 
 actions:
   # --------------------------------------------------
-  # 1. Extract event information
+  # 1. Extract the original event attributes
   # --------------------------------------------------
 
   - variables:
       event_attributes: "{{ trigger.to_state.attributes }}"
 
-      # Event entity state is a timestamp.
-      # The Silo event type is stored in the event_type attribute.
-      silo_event_type: >-
-        {{ event_attributes.get('event_type', '') }}
+      silo_event_type: "{{ trigger.to_state.attributes.get('event_type', '') }}"
 
-      media_type: >-
-        {% set value = event_attributes.get('type', '') | lower %}
-        {{ value if value in ['movie', 'series', 'episode'] else '' }}
+      raw_media_type: "{{ trigger.to_state.attributes.get('type', '') | lower }}"
 
-      media_title: >-
-        {{ event_attributes.get('media_name')
-           or event_attributes.get('series_title')
-           or event_attributes.get('title')
-           or 'Unknown media' }}
+      raw_media_title: "{{ trigger.to_state.attributes.get('media_name') or trigger.to_state.attributes.get('series_title') or trigger.to_state.attributes.get('title') or 'Unknown media' }}"
 
-      episode_title: >-
-        {{ event_attributes.get('episode_name')
-           or event_attributes.get('episode_title')
-           or '' }}
+      raw_episode_title: "{{ trigger.to_state.attributes.get('episode_name') or trigger.to_state.attributes.get('episode_title') or '' }}"
 
-      season_number: "{{ event_attributes.get('season_number') }}"
-      episode_number: "{{ event_attributes.get('episode_number') }}"
+      raw_season_number: "{{ trigger.to_state.attributes.get('season_number', '') }}"
 
-      poster_url: >-
-        {% if media_type == 'episode' %}
-          {{ event_attributes.get('series_poster_url')
-             or event_attributes.get('poster_url', '') }}
-        {% else %}
-          {{ event_attributes.get('poster_url', '') }}
-        {% endif %}
+      raw_episode_number: "{{ trigger.to_state.attributes.get('episode_number', '') }}"
 
-      event_message: >-
-        {{ event_attributes.get('message')
-           or event_attributes.get('description')
-           or '' }}
+      event_message: "{{ trigger.to_state.attributes.get('message') or trigger.to_state.attributes.get('description') or '' }}"
 
       attach_poster: !input attach_poster
       mobile_notify_action: !input mobile_notify_action
@@ -246,26 +193,51 @@ actions:
       tv_transparency: !input tv_transparency
 
   # --------------------------------------------------
-  # 2. Ignore parent series additions
-  # --------------------------------------------------
-
-  - condition: template
-    value_template: >-
-      {{
-        not (
-          silo_event_type == 'media_added'
-          and media_type == 'series'
-        )
-      }}
-
-  # --------------------------------------------------
-  # 3. Default notification styling
+  # 2. Prepare media information
   # --------------------------------------------------
 
   - variables:
-      notification_title: "{{ media_title }}"
-      notification_message: "A Silo Media Server event has occurred."
+      media_type: "{{ raw_media_type if raw_media_type in ['movie', 'series', 'episode'] else '' }}"
 
+      media_title: "{{ raw_media_title | trim }}"
+
+      episode_title: "{{ raw_episode_title | trim }}"
+
+      season_number: "{{ raw_season_number | int(0) }}"
+
+      episode_number: "{{ raw_episode_number | int(0) }}"
+
+      episode_code: >-
+        {% if raw_season_number not in [none, ''] and raw_episode_number not in [none, ''] %}
+          S{{ '%02d' | format(raw_season_number | int) }}E{{ '%02d' | format(raw_episode_number | int) }}
+        {% else %}
+          {% if raw_season_number not in [none, ''] or raw_episode_number not in [none, ''] %}
+            {% if raw_season_number not in [none, ''] %}
+              Season {{ raw_season_number }}
+            {% else %}
+              Episode {{ raw_episode_number }}
+            {% endif %}
+          {% endif %}
+        {% endif %}
+
+      poster_url: >-
+        {% if raw_media_type == 'episode' %}
+          {{ trigger.to_state.attributes.get('series_poster_url') or trigger.to_state.attributes.get('poster_url', '') }}
+        {% else %}
+          {{ trigger.to_state.attributes.get('poster_url', '') }}
+        {% endif %}
+
+  # Ignore the parent series event when an episode is added.
+  # This prevents two notifications for a single episode addition.
+
+  - condition: template
+    value_template: "{{ not (silo_event_type == 'media_added' and media_type == 'series') }}"
+
+  # --------------------------------------------------
+  # 3. Set default notification styling
+  # --------------------------------------------------
+
+  - variables:
       notification_icon: >-
         {% set icons = {
           'media_added': 'mdi:movie-plus',
@@ -301,10 +273,62 @@ actions:
         {{ custom_colour | trim if custom_colour | trim else colours.get(silo_event_type, '#607D8B') }}
 
   # --------------------------------------------------
-  # 4. Build event-specific notification content
+  # 4. Build the notification title and message
   # --------------------------------------------------
 
+  - variables:
+      notification_title: "{{ media_title }}"
+      notification_message: "A Silo Media Server event has occurred."
+
   - choose:
+
+      # Media added
+      - conditions:
+          - condition: template
+            value_template: "{{ silo_event_type == 'media_added' }}"
+        sequence:
+          - choose:
+              # Movie added
+              - conditions:
+                  - condition: template
+                    value_template: "{{ media_type == 'movie' }}"
+                sequence:
+                  - variables:
+                      notification_title: "🎬 {{ media_title }}"
+                      notification_message: "A new movie has been added to your library."
+
+              # Episode added
+              - conditions:
+                  - condition: template
+                    value_template: "{{ media_type == 'episode' }}"
+                sequence:
+                  - variables:
+                      notification_title: "📺 {{ media_title }}"
+                      notification_message: >-
+                        {{ episode_code | trim ~ ' - ' if episode_code | trim else '' }}{{ episode_title if episode_title else 'A new episode' }} has been added to your library.
+
+            default:
+              - variables:
+                  notification_title: "🎬 {{ media_title }}"
+                  notification_message: "New media has been added to your library."
+
+      # Media removed
+      - conditions:
+          - condition: template
+            value_template: "{{ silo_event_type == 'media_removed' }}"
+        sequence:
+          - variables:
+              notification_title: "🗑️ {{ media_title }}"
+              notification_message: >-
+                {% if media_type == 'movie' %}
+                  This movie has been removed from your library.
+                {% elif media_type == 'series' %}
+                  This TV series has been removed from your library.
+                {% elif media_type == 'episode' %}
+                  {{ episode_code | trim ~ ' - ' if episode_code | trim else '' }}{{ episode_title if episode_title else 'This episode' }} has been removed from your library.
+                {% else %}
+                  This media has been removed from your library.
+                {% endif %}
 
       # Episode available
       - conditions:
@@ -314,12 +338,7 @@ actions:
           - variables:
               notification_title: "📺 {{ media_title }}"
               notification_message: >-
-                {% set episode = episode_title if episode_title else 'A new episode' %}
-                {% if season_number not in [none, ''] and episode_number not in [none, ''] %}
-                  S{{ '%02d' | format(season_number | int) }}E{{ '%02d' | format(episode_number | int) }} - {{ episode }} is now available.
-                {% else %}
-                  {{ episode }} is now available.
-                {% endif %}
+                {{ episode_code | trim ~ ' - ' if episode_code | trim else '' }}{{ episode_title if episode_title else 'A new episode' }} is now available.
 
       # Request submitted
       - conditions:
@@ -366,62 +385,6 @@ actions:
               notification_title: "⭐ {{ media_title }}"
               notification_message: "An item on your watchlist is now available!"
 
-      # Media added
-      - conditions:
-          - condition: template
-            value_template: "{{ silo_event_type == 'media_added' }}"
-        sequence:
-          - choose:
-
-              # Movie added
-              - conditions:
-                  - condition: template
-                    value_template: "{{ media_type == 'movie' }}"
-                sequence:
-                  - variables:
-                      notification_title: "🎬 {{ media_title }}"
-                      notification_message: >-
-                        {{ media_title }} has been added to your library.
-
-              # Episode added
-              - conditions:
-                  - condition: template
-                    value_template: "{{ media_type == 'episode' }}"
-                sequence:
-                  - variables:
-                      notification_title: "📺 {{ media_title }}"
-                      notification_message: >-
-                        {% if season_number not in [none, ''] and episode_number not in [none, ''] %}
-                          S{{ '%02d' | format(season_number | int) }}E{{ '%02d' | format(episode_number | int) }}
-                        {% endif %}
-                        {% if episode_title %}
-                          - {{ episode_title }}
-                        {% endif %}
-                        has been added to your library.
-
-            default:
-              - variables:
-                  notification_title: "🎬 {{ media_title }}"
-                  notification_message: "New media has been added to your library."
-
-      # Media removed
-      - conditions:
-          - condition: template
-            value_template: "{{ silo_event_type == 'media_removed' }}"
-        sequence:
-          - variables:
-              notification_title: "🗑️ {{ media_title }}"
-              notification_message: >-
-                {% if media_type == 'movie' %}
-                  {{ media_title }} has been removed from your library.
-                {% elif media_type == 'series' %}
-                  {{ media_title }} has been removed from your library.
-                {% elif media_type == 'episode' %}
-                  {{ episode_title or media_title }} has been removed from your library.
-                {% else %}
-                  {{ media_title }} has been removed from your library.
-                {% endif %}
-
       # Media files changed
       - conditions:
           - condition: template
@@ -447,22 +410,18 @@ actions:
         sequence:
           - variables:
               notification_title: "🔔 {{ media_title }}"
-              notification_message: >-
-                {{ event_message or 'A Silo Media Server notification occurred.' }}
+              notification_message: "{{ event_message if event_message else 'A Silo Media Server notification occurred.' }}"
 
   # --------------------------------------------------
-  # 5. Apply custom title and message
+  # 5. Apply custom title and message overrides
   # --------------------------------------------------
 
   - variables:
-      final_title: >-
-        {{ custom_title if custom_title | trim else notification_title }}
-
-      final_message: >-
-        {{ custom_message if custom_message | trim else notification_message }}
+      final_title: "{{ custom_title | trim if custom_title | trim else notification_title | trim }}"
+      final_message: "{{ custom_message | trim if custom_message | trim else notification_message | trim }}"
 
   # --------------------------------------------------
-  # 6. Send mobile Companion App notification
+  # 6. Send mobile notification
   # --------------------------------------------------
 
   - choose:
@@ -471,12 +430,9 @@ actions:
             value_template: "{{ mobile_notify_action | trim != '' }}"
         sequence:
           - choose:
-
-              # Mobile notification with poster
               - conditions:
                   - condition: template
-                    value_template: >-
-                      {{ attach_poster and poster_url | trim | length > 0 }}
+                    value_template: "{{ attach_poster and poster_url | trim | length > 0 }}"
                 sequence:
                   - action: "{{ mobile_notify_action }}"
                     data:
@@ -487,9 +443,7 @@ actions:
                         notification_icon: "{{ notification_icon }}"
                         notification_icon_color: "#FFFFFF"
                         color: "{{ notification_colour }}"
-                        image: "{{ poster_url }}"
-
-            # Mobile notification without poster
+                        image: "{{ poster_url | trim }}"
             default:
               - action: "{{ mobile_notify_action }}"
                 data:
@@ -511,12 +465,9 @@ actions:
             value_template: "{{ tv_notify_target | count > 0 }}"
         sequence:
           - choose:
-
-              # TV notification with poster
               - conditions:
                   - condition: template
-                    value_template: >-
-                      {{ attach_poster and poster_url | trim | length > 0 }}
+                    value_template: "{{ attach_poster and poster_url | trim | length > 0 }}"
                 sequence:
                   - action: nfandroidtv.send_message
                     target:
@@ -525,13 +476,11 @@ actions:
                       title: "{{ final_title }}"
                       message: "{{ final_message }}"
                       image:
-                        media_content_id: "{{ poster_url }}"
+                        media_content_id: "{{ poster_url | trim }}"
                         media_content_type: image/jpeg
                       background_color: "{{ tv_background_colour }}"
                       fontsize: "{{ tv_fontsize }}"
                       transparency: "{{ tv_transparency | int }}"
-
-            # TV notification without poster
             default:
               - action: nfandroidtv.send_message
                 target:
