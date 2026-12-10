@@ -6,7 +6,6 @@ blueprint:
     Supports multiple notification targets, event filtering,
     media-specific messages and optional poster artwork.
   domain: automation
-  min_version: 2026.4.0
 
   input:
     silo_event_entity:
