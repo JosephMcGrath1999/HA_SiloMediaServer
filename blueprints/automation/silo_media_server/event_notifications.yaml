@@ -4,7 +4,7 @@ blueprint:
   description: >-
     Rich notifications for Silo Media Server events.
     Supports multiple notification targets, event filtering,
-    media-specific messages and optional poster artwork.
+    media-specific messages, custom notification styling and poster artwork.
   domain: automation
 
   input:
@@ -53,7 +53,7 @@ blueprint:
 
     notify_target:
       name: Notification destinations
-      description: Select one or more notify entities.
+      description: Select one or more notification devices.
       selector:
         entity:
           domain: notify
@@ -66,16 +66,41 @@ blueprint:
       selector:
         boolean:
 
+    notification_channel:
+      name: Notification channel
+      description: Android notification channel name.
+      default: Silo Media Server
+      selector:
+        text:
+
+    custom_icon:
+      name: Custom notification icon
+      description: >-
+        Material Design Icon. Leave empty to use the event-specific icon.
+        Example: mdi:movie
+      default: ""
+      selector:
+        text:
+
+    custom_colour:
+      name: Custom notification colour
+      description: >-
+        Hex colour. Leave empty to use the event-specific colour.
+        Example: #2196F3
+      default: ""
+      selector:
+        text:
+
     custom_title:
       name: Custom notification title
-      description: Optional fixed title. Leave empty for automatic titles.
+      description: Leave empty to use the automatically generated title.
       default: ""
       selector:
         text:
 
     custom_message:
       name: Custom notification message
-      description: Optional fixed message. Leave empty for automatic messages.
+      description: Leave empty to use the automatically generated message.
       default: ""
       selector:
         text:
@@ -90,14 +115,13 @@ triggers:
 actions:
 
   # --------------------------------------------------
-  # 1. Extract all event information
+  # 1. Extract event information
   # --------------------------------------------------
 
   - variables:
       event_attributes: "{{ trigger.to_state.attributes }}"
 
-      silo_event_type: >-
-        {{ trigger.to_state.attributes.get('event_type', '') }}
+      silo_event_type: "{{ trigger.to_state.state }}"
 
       media_type: >-
         {% set value = trigger.to_state.attributes.get('type', '') | lower %}
@@ -134,37 +158,57 @@ actions:
            or '' }}
 
       attach_poster: !input attach_poster
+      notification_channel: !input notification_channel
+      custom_icon: !input custom_icon
+      custom_colour: !input custom_colour
       custom_title: !input custom_title
       custom_message: !input custom_message
 
   # --------------------------------------------------
-  # 2. Set default notification values
+  # 2. Set default notification values and styling
   # --------------------------------------------------
 
   - variables:
       notification_title: "{{ media_title }}"
-      notification_message: >-
-        A Silo Media Server event has occurred.
+
+      notification_message: "A Silo Media Server event has occurred."
 
       notification_icon: >-
         {% set icons = {
-          'media_added': '🎬',
-          'media_removed': '🗑️',
-          'media_files_changed': '🔄',
-          'media_metadata_updated': 'ℹ️',
-          'request_submitted': '📥',
-          'request_approved': '✅',
-          'request_declined': '❌',
-          'request_fulfilled': '🎉',
-          'episode_available': '📺',
-          'watchlist_available': '⭐',
-          'notification': '🔔',
-          'silo_event': 'ℹ️'
+          'media_added': 'mdi:movie-plus',
+          'media_removed': 'mdi:movie-remove',
+          'media_files_changed': 'mdi:folder-refresh',
+          'media_metadata_updated': 'mdi:information',
+          'request_submitted': 'mdi:download',
+          'request_approved': 'mdi:check-circle',
+          'request_declined': 'mdi:close-circle',
+          'request_fulfilled': 'mdi:check-decagram',
+          'episode_available': 'mdi:television-play',
+          'watchlist_available': 'mdi:star',
+          'notification': 'mdi:bell',
+          'silo_event': 'mdi:information-outline'
         } %}
-        {{ icons.get(silo_event_type, '🎬') }}
+        {{ custom_icon | trim if custom_icon | trim else icons.get(silo_event_type, 'mdi:bell') }}
+
+      notification_colour: >-
+        {% set colours = {
+          'media_added': '#2196F3',
+          'media_removed': '#F44336',
+          'media_files_changed': '#FF9800',
+          'media_metadata_updated': '#607D8B',
+          'request_submitted': '#2196F3',
+          'request_approved': '#4CAF50',
+          'request_declined': '#F44336',
+          'request_fulfilled': '#4CAF50',
+          'episode_available': '#9C27B0',
+          'watchlist_available': '#FFC107',
+          'notification': '#607D8B',
+          'silo_event': '#607D8B'
+        } %}
+        {{ custom_colour | trim if custom_colour | trim else colours.get(silo_event_type, '#607D8B') }}
 
   # --------------------------------------------------
-  # 3. Build notification based on event type
+  # 3. Build notification content
   # --------------------------------------------------
 
   - choose:
@@ -293,7 +337,7 @@ actions:
               notification_title: "ℹ️ {{ media_title }}"
               notification_message: "The media metadata has been updated."
 
-      # Generic notification
+      # Generic notifications
       - conditions:
           - condition: template
             value_template: "{{ silo_event_type in ['notification', 'silo_event'] }}"
@@ -304,7 +348,7 @@ actions:
                 {{ event_message or 'A Silo Media Server notification occurred.' }}
 
   # --------------------------------------------------
-  # 4. Apply custom overrides
+  # 4. Apply custom title and message
   # --------------------------------------------------
 
   - variables:
@@ -315,7 +359,7 @@ actions:
         {{ custom_message if custom_message | trim else notification_message }}
 
   # --------------------------------------------------
-  # 5. Send notifications
+  # 5. Send notification with optional poster
   # --------------------------------------------------
 
   - choose:
@@ -331,6 +375,10 @@ actions:
               title: "{{ final_title }}"
               message: "{{ final_message }}"
               data:
+                channel: "{{ notification_channel }}"
+                notification_icon: "{{ notification_icon }}"
+                notification_icon_color: "#FFFFFF"
+                color: "{{ notification_colour }}"
                 image: "{{ poster_url }}"
 
     default:
@@ -340,6 +388,11 @@ actions:
         data:
           title: "{{ final_title }}"
           message: "{{ final_message }}"
+          data:
+            channel: "{{ notification_channel }}"
+            notification_icon: "{{ notification_icon }}"
+            notification_icon_color: "#FFFFFF"
+            color: "{{ notification_colour }}"
 
 mode: queued
 max: 10
