@@ -82,7 +82,7 @@ blueprint:
     custom_icon:
       name: Mobile notification icon
       description: >-
-        Material Design Icon for the Android status bar or iOS notification.
+        Material Design Icon for the notification.
         Leave empty to use the event-specific icon.
         Example: mdi:movie
       default: ""
@@ -156,20 +156,20 @@ blueprint:
     tv_transparency:
       name: TV notification transparency
       description: Background transparency percentage.
-      default: 0
+      default: "0"
       selector:
         select:
           options:
             - label: Opaque
-              value: 0
+              value: "0"
             - label: 25%
-              value: 25
+              value: "25"
             - label: 50%
-              value: 50
+              value: "50"
             - label: 75%
-              value: 75
+              value: "75"
             - label: Fully transparent
-              value: 100
+              value: "100"
 
     # --------------------------------------------------
     # Shared message configuration
@@ -506,7 +506,7 @@ actions:
                         media_content_type: image/jpeg
                       background_color: "{{ tv_background_colour }}"
                       fontsize: "{{ tv_fontsize }}"
-                      transparency: "{{ tv_transparency }}"
+                      transparency: "{{ tv_transparency | int }}"
 
             # TV notification without poster
             default:
@@ -518,7 +518,7 @@ actions:
                   message: "{{ final_message }}"
                   background_color: "{{ tv_background_colour }}"
                   fontsize: "{{ tv_fontsize }}"
-                  transparency: "{{ tv_transparency }}"
+                  transparency: "{{ tv_transparency | int }}"
 
 mode: queued
 max: 10
