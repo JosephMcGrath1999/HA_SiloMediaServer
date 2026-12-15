@@ -125,6 +125,46 @@ class SiloDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     for media_type in catalog_types
                 )
             )
+            episode_items: list[dict[str, Any]] = []
+            episode_cursor: str | None = None
+            episode_total_pages = 0
+            while True:
+                episode_page = await self.api.get_catalog_page(
+                    media_type="episode",
+                    limit=200,
+                    sort="-added_at",
+                    cursor=episode_cursor,
+                )
+                episode_total_pages += 1
+                items = episode_page.get("items")
+                if isinstance(items, list):
+                    episode_items.extend(
+                        item for item in items if isinstance(item, dict)
+                    )
+                page = episode_page.get("page")
+                next_cursor = (
+                    page.get("next_cursor")
+                    if isinstance(page, dict)
+                    else episode_page.get("next_cursor")
+                )
+                if not isinstance(next_cursor, str) or not next_cursor:
+                    break
+                if next_cursor == episode_cursor:
+                    raise SiloApiError(
+                        "Silo catalog pagination returned a repeated episode cursor"
+                    )
+                episode_cursor = next_cursor
+                if episode_total_pages >= 100:
+                    raise SiloApiError(
+                        "Silo catalog episode pagination exceeded 100 pages"
+                    )
+            self.logger.debug(
+                "Silo catalog polling: episode pages=%d records=%d "
+                "newest_page_returned=%d",
+                episode_total_pages,
+                len(episode_items),
+                len(catalog_pages[-2]["items"]),
+            )
             catalog_counts = {
                 media_type: page["total"]
                 for media_type, page in zip(catalog_types, catalog_pages)
@@ -191,6 +231,7 @@ class SiloDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 catalog_pages,
                 limit=5,
             ),
+            "catalog_episode_items": episode_items,
             "catalog_filters": catalog_filters,
             "personal_list_counts": {
                 "favorites": favorites_count,

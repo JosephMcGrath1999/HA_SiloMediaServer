@@ -159,6 +159,36 @@ class SiloApiTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(kwargs["headers"]["X-Profile-Id"], "profile")
 
+    async def test_catalog_page_passes_pagination_cursor(self):
+        session = FakeSession(
+            {
+                "items": [{"title": "Next Episode"}],
+                "total": 201,
+                "page": {"has_more": True, "next_cursor": "cursor-2"},
+            }
+        )
+        api = SiloApiClient(session, "https://silo.invalid", "secret")
+
+        page = await api.get_catalog_page(
+            media_type="episode",
+            limit=200,
+            sort="-added_at",
+            cursor="cursor-1",
+        )
+
+        method, url, kwargs = session.calls[0]
+        self.assertEqual(method, "GET")
+        self.assertEqual(url, "https://silo.invalid/api/v2/catalog")
+        self.assertEqual(
+            kwargs["params"],
+            {
+                "limit": 200,
+                "type": "episode",
+                "sort": "-added_at",
+                "cursor": "cursor-1",
+            },
+        )
+
     async def test_personal_list_count_uses_documented_catalog_query(self):
         session = FakeSession({"items": [], "total": 3})
         api = SiloApiClient(session, "https://silo.invalid", "secret", "profile")

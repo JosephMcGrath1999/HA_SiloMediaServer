@@ -193,6 +193,7 @@ class SiloApiClient:
         library_id: str | None = None,
         limit: int = 1,
         sort: str | None = None,
+        cursor: str | None = None,
     ) -> dict[str, Any]:
         params: dict[str, Any] = {"limit": limit}
         if media_type is not None:
@@ -201,6 +202,8 @@ class SiloApiClient:
             params["library_id"] = library_id
         if sort is not None:
             params["sort"] = sort
+        if cursor is not None:
+            params["cursor"] = cursor
 
         response = await self.request("GET", "/api/v2/catalog", params=params)
         if not isinstance(response, dict):

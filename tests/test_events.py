@@ -18,7 +18,10 @@ silo_package.__path__ = [str(workspace / "custom_components" / "silo")]
 sys.modules.setdefault("custom_components", custom_components)
 sys.modules.setdefault("custom_components.silo", silo_package)
 
-from custom_components.silo.catalog_utils import merge_recent_catalog_pages
+from custom_components.silo.catalog_utils import (
+    catalog_media_availability,
+    merge_recent_catalog_pages,
+)
 from custom_components.silo.events import (
     SiloEventSubscriptionError,
     add_media_details,
@@ -54,6 +57,42 @@ class SiloEventsTests(unittest.TestCase):
 
         self.assertEqual(recent[0]["title"], "New Episode")
         self.assertEqual([item["type"] for item in recent], ["episode", "series"])
+
+    def test_media_availability_tracks_false_to_true_file_state(self):
+        unavailable, unavailable_files = catalog_media_availability(
+            {"content_id": "episode-1", "files": []}
+        )
+        available, available_files = catalog_media_availability(
+            {
+                "content_id": "episode-1",
+                "files": [{"file_id": "file-1", "path": "/media/e1.mkv"}],
+            }
+        )
+
+        self.assertFalse(unavailable)
+        self.assertEqual(unavailable_files, ())
+        self.assertTrue(available)
+        self.assertIn("file_id:file-1", available_files)
+
+    def test_media_availability_does_not_guess_from_missing_fields(self):
+        available, signatures = catalog_media_availability(
+            {"content_id": "episode-1", "title": "Episode"}
+        )
+
+        self.assertIsNone(available)
+        self.assertEqual(signatures, ())
+
+    def test_file_replacement_does_not_report_false_availability_transition(self):
+        previous, _ = catalog_media_availability(
+            {"files": [{"file_id": "file-1"}]}
+        )
+        replacement, _ = catalog_media_availability(
+            {"files": [{"file_id": "file-2"}]}
+        )
+
+        self.assertTrue(previous)
+        self.assertTrue(replacement)
+        self.assertFalse(previous is False and replacement is True)
 
     def test_media_added_frame_maps_to_home_assistant_event(self):
         result = event_for_frame(
