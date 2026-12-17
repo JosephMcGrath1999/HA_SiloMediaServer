@@ -69,6 +69,14 @@ blueprint:
       selector:
         text:
 
+    notification_group:
+      name: Mobile notification group prefix
+      description: >
+        Used as the prefix for separate movie and TV notification groups on Android.
+      default: silo_media_server
+      selector:
+        text:
+
     custom_icon:
       name: Custom notification icon
       description: Leave empty to use the event-specific icon.
@@ -183,6 +191,7 @@ actions:
       tv_notify_target: !input tv_notify_target
 
       notification_channel: !input notification_channel
+      notification_group: !input notification_group
       custom_icon: !input custom_icon
       custom_colour: !input custom_colour
       custom_title: !input custom_title
@@ -198,6 +207,9 @@ actions:
 
   - variables:
       media_type: "{{ raw_media_type if raw_media_type in ['movie', 'series', 'episode'] else '' }}"
+
+      notification_group_key: >-
+        {{ notification_group | trim }}_{{ 'movies' if media_type == 'movie' else 'tv' }}
 
       media_title: "{{ raw_media_title | trim }}"
 
@@ -440,8 +452,9 @@ actions:
                       message: "{{ final_message }}"
                       data:
                         channel: "{{ notification_channel }}"
+                        group: "{{ notification_group_key }}"
                         notification_icon: "{{ notification_icon }}"
-                        notification_icon_color: "#FFFFFF"
+                        notification_icon_color: "{{ notification_colour }}"
                         color: "{{ notification_colour }}"
                         image: "{{ poster_url | trim }}"
             default:
@@ -451,8 +464,9 @@ actions:
                   message: "{{ final_message }}"
                   data:
                     channel: "{{ notification_channel }}"
+                    group: "{{ notification_group_key }}"
                     notification_icon: "{{ notification_icon }}"
-                    notification_icon_color: "#FFFFFF"
+                    notification_icon_color: "{{ notification_colour }}"
                     color: "{{ notification_colour }}"
 
   # --------------------------------------------------
