@@ -48,14 +48,14 @@ blueprint:
             - label: Unclassified event
               value: silo_event
 
-    mobile_notify_action:
-      name: Mobile notification action
+    mobile_notify_device:
+      name: Mobile notification device
       description: >
-        Example: notify.mobile_app_joseph_s23_ultra.
         Leave empty to disable mobile notifications.
       default: ""
       selector:
-        text:
+        device:
+          integration: mobile_app
 
     attach_poster:
       name: Attach poster artwork
@@ -187,7 +187,7 @@ actions:
       event_message: "{{ trigger.to_state.attributes.get('message') or trigger.to_state.attributes.get('description') or '' }}"
 
       attach_poster: !input attach_poster
-      mobile_notify_action: !input mobile_notify_action
+      mobile_notify_device: !input mobile_notify_device
       tv_notify_target: !input tv_notify_target
 
       notification_channel: !input notification_channel
@@ -439,35 +439,37 @@ actions:
   - choose:
       - conditions:
           - condition: template
-            value_template: "{{ mobile_notify_action | trim != '' }}"
+            value_template: "{{ mobile_notify_device | trim != '' }}"
         sequence:
           - choose:
               - conditions:
                   - condition: template
                     value_template: "{{ attach_poster and poster_url | trim | length > 0 }}"
                 sequence:
-                  - action: "{{ mobile_notify_action }}"
+                  - device_id: !input mobile_notify_device
+                    domain: mobile_app
+                    type: notify
+                    title: "{{ final_title }}"
+                    message: "{{ final_message }}"
                     data:
-                      title: "{{ final_title }}"
-                      message: "{{ final_message }}"
-                      data:
-                        channel: "{{ notification_channel }}"
-                        group: "{{ notification_group_key }}"
-                        notification_icon: "{{ notification_icon }}"
-                        notification_icon_color: "{{ notification_colour }}"
-                        color: "{{ notification_colour }}"
-                        image: "{{ poster_url | trim }}"
+                      channel: "{{ notification_channel }}"
+                      group: "{{ notification_group_key }}"
+                      notification_icon: "{{ notification_icon }}"
+                      notification_icon_color: "{{ notification_colour }}"
+                      color: "{{ notification_colour }}"
+                      image: "{{ poster_url | trim }}"
             default:
-              - action: "{{ mobile_notify_action }}"
+              - device_id: !input mobile_notify_device
+                domain: mobile_app
+                type: notify
+                title: "{{ final_title }}"
+                message: "{{ final_message }}"
                 data:
-                  title: "{{ final_title }}"
-                  message: "{{ final_message }}"
-                  data:
-                    channel: "{{ notification_channel }}"
-                    group: "{{ notification_group_key }}"
-                    notification_icon: "{{ notification_icon }}"
-                    notification_icon_color: "{{ notification_colour }}"
-                    color: "{{ notification_colour }}"
+                  channel: "{{ notification_channel }}"
+                  group: "{{ notification_group_key }}"
+                  notification_icon: "{{ notification_icon }}"
+                  notification_icon_color: "{{ notification_colour }}"
+                  color: "{{ notification_colour }}"
 
   # --------------------------------------------------
   # 7. Send Android TV / Fire TV notification
