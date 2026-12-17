@@ -124,6 +124,12 @@ The Silo Events entity listens to the Silo realtime socket. New-media catalog
 events require an administrator monitoring key; request and release
 notifications require the selected profile's notification permissions.
 
+## Automation blueprints
+
+- [Silo Media Server - Event Notifications](./blueprints/automation/silo_media_server/README.md)
+  sends mobile and Android TV / Fire TV notifications for Silo catalog, request,
+  episode, and watchlist events.
+
 ## Supported API areas
 
 | Area | Status |

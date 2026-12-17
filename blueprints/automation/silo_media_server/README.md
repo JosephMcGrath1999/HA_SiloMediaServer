@@ -1,0 +1,104 @@
+# Silo Media Server - Event Notifications
+
+This Home Assistant blueprint sends notifications for events reported by the
+Silo Media Server integration. It can notify a mobile device through the
+Home Assistant Companion App and one or more Android TV or Fire TV devices
+through `notify` entities.
+
+## Requirements
+
+- Home Assistant 2024.12 or newer
+- The Silo Media Server integration configured with an API key
+- A **Silo Events** event entity created by the integration
+- Android and TV notifications require the relevant integrations and notification
+  platforms:
+  - Mobile: Home Assistant Companion App integration
+  - Android TV / Fire TV: the Notification for Android TV integration and
+    its `notify` entities
+
+Catalog events may require an administrator monitoring key. Request and release
+notifications require the selected Silo profile to have notification permissions.
+
+## Import and create an automation
+
+[Import this blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2FJosephMcGrath1999%2FHA_SiloMediaServer%2Fmain%2Fblueprints%2Fautomation%2Fsilo_media_server%2Fevent_notifications.yaml)
+
+After importing:
+
+1. Open **Settings > Automations & scenes > Blueprints**.
+2. Select **Silo Media Server - Event Notifications**.
+3. Select **Create Automation**.
+4. Choose the Silo Events entity and configure the notification destinations.
+5. Save and enable the automation.
+
+You can also copy [the blueprint YAML](./event_notifications.yaml) into
+`config/blueprints/automation/silo_media_server/` and restart Home Assistant.
+
+## Configuration
+
+| Input | Description |
+|---|---|
+| Silo Events entity | The Silo Events entity whose realtime or polling-fallback events trigger notifications. |
+| Events to notify about | One or more Silo event types to handle. The default includes media added, request fulfilled, and episode available. |
+| Mobile notification device | A Home Assistant Companion App device. Leave empty to disable mobile notifications. |
+| Attach poster artwork | Adds a poster image to supported mobile and TV notifications. |
+| Mobile notification channel | Android notification channel name. |
+| Mobile notification group prefix | Prefix used for separate Android notification groups for movies and TV. |
+| Custom notification icon | Optional MDI icon, such as `mdi:bell`. When empty, an event-specific icon is used. |
+| Custom notification colour | Optional Android notification colour. When empty, an event-specific colour is used. |
+| TV notification destinations | One or more `notify` entities, such as `notify.living_room_tv`. |
+| TV notification background colour | Background colour used for Android TV / Fire TV notifications. |
+| TV notification font size | Font size used for Android TV / Fire TV notifications. |
+| TV notification transparency | Background transparency used for Android TV / Fire TV notifications. |
+| Custom notification title | Optional title that replaces the automatically generated title. |
+| Custom notification message | Optional message that replaces the automatically generated message. |
+
+## Supported events
+
+The blueprint can handle:
+
+- Media added
+- Media removed
+- Media files changed
+- Media metadata updated
+- Request submitted
+- Request approved
+- Request declined
+- Request fulfilled
+- Episode available
+- Watchlist available
+- Other notification
+- Unclassified event
+
+When an episode is added, the blueprint uses episode details such as season,
+episode, series title, and poster artwork. It suppresses the separate parent
+series event that can accompany an episode addition to prevent duplicate
+notifications.
+
+## Notification behavior
+
+- Notifications use the media title, episode code, and episode title when
+  available.
+- Movie notifications and TV notifications are placed in separate Android
+  notification groups.
+- The mobile notification includes poster artwork when the selected event has
+  one and **Attach poster artwork** is enabled.
+- TV notifications use the configured background colour, font size, and
+  transparency. They include poster artwork when available.
+- If a custom title or message is configured, it replaces the generated value
+  for both mobile and TV notifications.
+
+## Troubleshooting
+
+- **No events arrive:** confirm that the Silo Events entity exists and that the
+  selected API key has access to the required event channel. The integration
+  uses a catalog-polling fallback when realtime event capabilities are unavailable.
+- **Request or release events are missing:** confirm notification permissions
+  for the selected Silo profile.
+- **Mobile notifications do not appear:** select a Companion App device and
+  verify notification permissions and channel settings on the Android device.
+- **TV notifications do not appear:** confirm that the Notification for Android
+  TV integration is configured and that each selected destination is a valid
+  `notify` entity.
+- **No poster appears:** verify that the event includes poster details and that
+  the poster URL is reachable from Home Assistant.
