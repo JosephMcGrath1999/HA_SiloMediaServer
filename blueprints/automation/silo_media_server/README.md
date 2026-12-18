@@ -47,7 +47,7 @@ You can also copy [the blueprint YAML](./event_notifications.yaml) into
 |---|---|
 | Silo Events entity | The Silo Events entity whose realtime or polling-fallback events trigger notifications. |
 | Events to notify about | One or more Silo event types to handle. The default includes media added, request fulfilled, and episode available. |
-| Mobile notification device | A Home Assistant Companion App device. Leave empty to disable mobile notifications. |
+| Mobile notification destinations | One or more Android Home Assistant Companion App notify entities. Leave empty to disable mobile notifications. |
 | Attach poster artwork | Adds a poster image to supported mobile and TV notifications. |
 | Mobile notification channel | Android notification channel name. |
 | Mobile notification group prefix | Prefix used for separate Android notification groups for movies and TV. |
@@ -59,6 +59,10 @@ You can also copy [the blueprint YAML](./event_notifications.yaml) into
 | TV notification transparency | Background transparency used for Android TV / Fire TV notifications. |
 | Custom notification title | Optional title that replaces the automatically generated title. |
 | Custom notification message | Optional message that replaces the automatically generated message. |
+
+After updating the blueprint, edit existing automations and select their mobile
+notify entities again. The previous single-device selection cannot be carried
+over to the new multi-destination input.
 
 ## Supported events
 
@@ -86,6 +90,7 @@ notifications.
 
 - Notifications use the media title, episode code, and episode title when
   available.
+- Mobile notifications are sent to every selected Companion App notify entity.
 - Movie notifications and TV notifications are placed in separate Android
   notification groups.
 - The mobile notification includes poster artwork when the selected event has

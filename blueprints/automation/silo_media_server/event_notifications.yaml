@@ -48,14 +48,17 @@ blueprint:
             - label: Unclassified event
               value: silo_event
 
-    mobile_notify_device:
-      name: Mobile notification device
+    mobile_notify_targets:
+      name: Mobile notification destinations
       description: >
-        Leave empty to disable mobile notifications.
-      default: ""
+        Select one or more Android Companion App notify entities. Leave empty
+        to disable mobile notifications.
+      default: []
       selector:
-        device:
+        entity:
+          domain: notify
           integration: mobile_app
+          multiple: true
 
     attach_poster:
       name: Attach poster artwork
@@ -187,7 +190,7 @@ actions:
       event_message: "{{ trigger.to_state.attributes.get('message') or trigger.to_state.attributes.get('description') or '' }}"
 
       attach_poster: !input attach_poster
-      mobile_notify_device: !input mobile_notify_device
+      mobile_notify_targets: !input mobile_notify_targets
       tv_notify_target: !input tv_notify_target
 
       notification_channel: !input notification_channel
@@ -436,19 +439,16 @@ actions:
   # 6. Send mobile notification
   # --------------------------------------------------
 
-  - choose:
-      - conditions:
-          - condition: template
-            value_template: "{{ mobile_notify_device | trim != '' }}"
-        sequence:
-          - choose:
-              - conditions:
-                  - condition: template
-                    value_template: "{{ attach_poster and poster_url | trim | length > 0 }}"
-                sequence:
-                  - device_id: !input mobile_notify_device
-                    domain: mobile_app
-                    type: notify
+  - repeat:
+      for_each: "{{ mobile_notify_targets }}"
+      sequence:
+        - choose:
+            - conditions:
+                - condition: template
+                  value_template: "{{ attach_poster and poster_url | trim | length > 0 }}"
+              sequence:
+                - action: "{{ repeat.item }}"
+                  data:
                     title: "{{ final_title }}"
                     message: "{{ final_message }}"
                     data:
@@ -458,10 +458,9 @@ actions:
                       notification_icon_color: "{{ notification_colour }}"
                       color: "{{ notification_colour }}"
                       image: "{{ poster_url | trim }}"
-            default:
-              - device_id: !input mobile_notify_device
-                domain: mobile_app
-                type: notify
+          default:
+            - action: "{{ repeat.item }}"
+              data:
                 title: "{{ final_title }}"
                 message: "{{ final_message }}"
                 data:
