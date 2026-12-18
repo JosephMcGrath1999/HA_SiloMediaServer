@@ -492,8 +492,7 @@ actions:
                       title: "{{ final_title }}"
                       message: "{{ final_message }}"
                       image:
-                        media_content_id: "{{ poster_url | trim }}"
-                        media_content_type: image/jpeg
+                        url: "{{ poster_url | trim }}"
                       background_color: "{{ tv_background_colour }}"
                       fontsize: "{{ tv_fontsize }}"
                       transparency: "{{ tv_transparency }}"
