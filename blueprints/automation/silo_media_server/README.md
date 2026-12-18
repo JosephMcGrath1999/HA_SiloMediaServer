@@ -16,6 +16,13 @@ through `notify` entities.
   - Android TV / Fire TV: the Notification for Android TV integration and
     its `notify` entities
 
+The blueprint does not require the Android TV integration unless TV
+destinations are selected. Mobile-only notifications continue to work on the
+minimum supported Home Assistant version. The styled
+`nfandroidtv.send_message` action was added in Home Assistant 2026.10; on older
+versions the blueprint uses a matching legacy `notify` service when available,
+or sends a text-only notification through the selected notify entities.
+
 Catalog events may require an administrator monitoring key. Request and release
 notifications require the selected Silo profile to have notification permissions.
 
@@ -85,6 +92,15 @@ notifications.
   one and **Attach poster artwork** is enabled.
 - TV notifications use the configured background colour, font size, and
   transparency. They include poster artwork when available.
+- TV poster downloads are written temporarily to Home Assistant's configured
+  local media source and removed after the notification action completes. No
+  Downloader integration or extra directory input is required. If the poster
+  cannot be downloaded or verified, the TV notification is sent without it.
+- If `local` is not a configured media source, the blueprint uses the only
+  configured source when there is exactly one. With multiple custom media
+  sources and no `local` source, TV notifications are sent without artwork.
+- If no TV destinations are selected, the blueprint does not call any TV
+  notification action and does not download poster artwork for TVs.
 - If a custom title or message is configured, it replaces the generated value
   for both mobile and TV notifications.
 

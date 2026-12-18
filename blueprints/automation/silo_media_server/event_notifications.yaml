@@ -480,33 +480,16 @@ actions:
           - condition: template
             value_template: "{{ tv_notify_target | count > 0 }}"
         sequence:
-          - choose:
-              - conditions:
-                  - condition: template
-                    value_template: "{{ attach_poster and poster_url | trim | length > 0 }}"
-                sequence:
-                  - action: nfandroidtv.send_message
-                    target:
-                      entity_id: "{{ tv_notify_target }}"
-                    data:
-                      title: "{{ final_title }}"
-                      message: "{{ final_message }}"
-                      image:
-                        media_content_id: "{{ poster_url | trim }}"
-                        media_content_type: image/jpeg
-                      background_color: "{{ tv_background_colour }}"
-                      fontsize: "{{ tv_fontsize }}"
-                      transparency: "{{ tv_transparency | int }}"
-            default:
-              - action: nfandroidtv.send_message
-                target:
-                  entity_id: "{{ tv_notify_target }}"
-                data:
-                  title: "{{ final_title }}"
-                  message: "{{ final_message }}"
-                  background_color: "{{ tv_background_colour }}"
-                  fontsize: "{{ tv_fontsize }}"
-                  transparency: "{{ tv_transparency | int }}"
+          - action: silo.send_tv_notification
+            data:
+              entity_id: "{{ tv_notify_target }}"
+              title: "{{ final_title }}"
+              message: "{{ final_message }}"
+              poster_url: "{{ poster_url | trim }}"
+              attach_poster: "{{ attach_poster }}"
+              background_color: "{{ tv_background_colour }}"
+              fontsize: "{{ tv_fontsize }}"
+              transparency: "{{ tv_transparency | int }}"
 
 mode: queued
 max: 10

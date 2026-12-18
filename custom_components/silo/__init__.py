@@ -5,8 +5,11 @@ import logging
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.exceptions import ConfigEntryAuthFailed
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+import homeassistant.helpers.config_validation as cv
+from homeassistant.helpers.typing import ConfigType
+import voluptuous as vol
 
 from .api import SiloApiClient, SiloApiError, SiloAuthError
 from .const import (
@@ -19,8 +22,40 @@ from .const import (
     OPTION_SCAN_INTERVAL,
 )
 from .coordinator import SiloDataUpdateCoordinator
+from .tv_notifications import async_send_tv_notification
 
 PLATFORMS = ["sensor", "binary_sensor", "event"]
+
+TV_NOTIFICATION_SERVICE = "send_tv_notification"
+TV_NOTIFICATION_SCHEMA = vol.Schema(
+    {
+        vol.Required("entity_id"): cv.entities_domain("notify"),
+        vol.Required("title"): cv.string,
+        vol.Required("message"): cv.string,
+        vol.Optional("poster_url", default=""): cv.string,
+        vol.Optional("attach_poster", default=False): cv.boolean,
+        vol.Required("background_color"): cv.string,
+        vol.Required("fontsize"): cv.string,
+        vol.Required("transparency"): vol.All(
+            vol.Coerce(int), vol.Range(min=0, max=100)
+        ),
+    }
+)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register actions used by the event notification blueprint."""
+
+    async def async_handle_tv_notification(call: ServiceCall) -> None:
+        await async_send_tv_notification(hass, call)
+
+    hass.services.async_register(
+        DOMAIN,
+        TV_NOTIFICATION_SERVICE,
+        async_handle_tv_notification,
+        schema=TV_NOTIFICATION_SCHEMA,
+    )
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
