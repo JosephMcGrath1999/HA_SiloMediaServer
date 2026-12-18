@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import unittest
 
@@ -58,6 +59,41 @@ class EventNotificationBlueprintTests(unittest.TestCase):
             self.assertIn("color", action["data"]["data"])
         self.assertIn("image", poster_data["data"]["data"])
         self.assertNotIn("image", plain_data["data"]["data"])
+
+    def test_tv_action_has_developer_tools_metadata(self):
+        component_dir = (
+            Path(__file__).parent.parent / "custom_components" / "silo"
+        )
+        with (component_dir / "services.yaml").open(encoding="utf-8") as services_file:
+            services = yaml.safe_load(services_file)
+
+        action = services["send_tv_notification"]
+        self.assertIn("entity_id", action["fields"])
+        self.assertIn("title", action["fields"])
+        self.assertIn("message", action["fields"])
+        self.assertEqual(
+            action["fields"]["entity_id"]["selector"]["entity"]["domain"],
+            "notify",
+        )
+        self.assertTrue(
+            action["fields"]["entity_id"]["selector"]["entity"]["multiple"]
+        )
+
+    def test_tv_action_has_localized_strings(self):
+        component_dir = (
+            Path(__file__).parent.parent / "custom_components" / "silo"
+        )
+        with (component_dir / "strings.json").open(encoding="utf-8") as strings_file:
+            strings = json.load(strings_file)
+        with (
+            component_dir / "translations" / "en.json"
+        ).open(encoding="utf-8") as translations_file:
+            translations = json.load(translations_file)
+
+        for metadata in (strings, translations):
+            action = metadata["services"]["send_tv_notification"]
+            self.assertEqual(action["name"], "Send TV notification")
+            self.assertIn("entity_id", action["fields"])
 
 
 if __name__ == "__main__":

@@ -56,5 +56,45 @@
         }
       }
     }
+  },
+  "services": {
+    "send_tv_notification": {
+      "name": "Send TV notification",
+      "description": "Sends a notification to one or more Android TV or Fire TV notify entities.",
+      "fields": {
+        "entity_id": {
+          "name": "TV notification targets",
+          "description": "One or more notify entities that should receive the notification."
+        },
+        "title": {
+          "name": "Title",
+          "description": "Notification title."
+        },
+        "message": {
+          "name": "Message",
+          "description": "Notification message."
+        },
+        "poster_url": {
+          "name": "Poster URL",
+          "description": "Optional Silo poster URL to attach."
+        },
+        "attach_poster": {
+          "name": "Attach poster",
+          "description": "Download and attach poster artwork when supported."
+        },
+        "background_color": {
+          "name": "Background color",
+          "description": "Notification background color."
+        },
+        "fontsize": {
+          "name": "Font size",
+          "description": "Notification font size."
+        },
+        "transparency": {
+          "name": "Transparency",
+          "description": "Background transparency percentage."
+        }
+      }
+    }
   }
 }

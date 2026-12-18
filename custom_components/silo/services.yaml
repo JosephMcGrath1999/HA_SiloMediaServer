@@ -1,0 +1,67 @@
+send_tv_notification:
+  name: Send TV notification
+  description: Sends a notification to one or more Android TV or Fire TV notify entities.
+  fields:
+    entity_id:
+      name: TV notification targets
+      description: One or more notify entities that should receive the notification.
+      required: true
+      selector:
+        entity:
+          domain: notify
+          multiple: true
+    title:
+      name: Title
+      description: Notification title.
+      required: true
+      selector:
+        text:
+    message:
+      name: Message
+      description: Notification message.
+      required: true
+      selector:
+        text:
+          multiline: true
+    poster_url:
+      name: Poster URL
+      description: Optional Silo poster URL to attach.
+      selector:
+        text:
+    attach_poster:
+      name: Attach poster
+      description: Download and attach poster artwork when supported.
+      default: false
+      selector:
+        boolean:
+    background_color:
+      name: Background color
+      description: Notification background color.
+      required: true
+      default: black
+      selector:
+        text:
+    fontsize:
+      name: Font size
+      description: Notification font size.
+      required: true
+      default: medium
+      selector:
+        select:
+          options:
+            - tiny
+            - small
+            - medium
+            - large
+            - huge
+    transparency:
+      name: Transparency
+      description: Background transparency percentage.
+      required: true
+      default: 25
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+          mode: slider
