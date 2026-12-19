@@ -479,7 +479,8 @@ actions:
                 - condition: template
                   value_template: "{{ attach_poster and poster_url | trim | length > 0 }}"
               sequence:
-                - action: "{{ repeat.item }}"
+                - action: >-
+                    {{ 'notify.mobile_app_' ~ (repeat.item.split('.')[1] | replace('mobile_app_', '')) }}
                   data:
                     title: "{{ final_title }}"
                     message: "{{ final_message }}"
@@ -493,7 +494,8 @@ actions:
                       clickAction: "{{ mobile_click_url }}"
                       image: "{{ poster_url | trim }}"
           default:
-            - action: "{{ repeat.item }}"
+            - action: >-
+                {{ 'notify.mobile_app_' ~ (repeat.item.split('.')[1] | replace('mobile_app_', '')) }}
               data:
                 title: "{{ final_title }}"
                 message: "{{ final_message }}"

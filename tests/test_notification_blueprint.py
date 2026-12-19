@@ -51,7 +51,9 @@ class EventNotificationBlueprintTests(unittest.TestCase):
         poster_data = sends[0]["sequence"][0]
         plain_data = mobile_repeat["sequence"][0]["default"][0]
         for action in (poster_data, plain_data):
-            self.assertEqual(action["action"], "{{ repeat.item }}")
+            self.assertIn("notify.mobile_app_", action["action"])
+            self.assertIn("repeat.item.split", action["action"])
+            self.assertIn("replace('mobile_app_', '')", action["action"])
             self.assertIn("channel", action["data"]["data"])
             self.assertIn("group", action["data"]["data"])
             self.assertIn("notification_icon", action["data"]["data"])
