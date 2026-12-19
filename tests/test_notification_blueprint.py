@@ -59,6 +59,40 @@ class EventNotificationBlueprintTests(unittest.TestCase):
             self.assertIn("color", action["data"]["data"])
         self.assertIn("image", poster_data["data"]["data"])
         self.assertNotIn("image", plain_data["data"]["data"])
+        for action in (poster_data, plain_data):
+            self.assertIn("url", action["data"]["data"])
+            self.assertIn("clickAction", action["data"]["data"])
+
+    def test_mobile_item_url_template_uses_content_id_and_type(self):
+        mobile_input = self.blueprint["blueprint"]["input"]["mobile_click_url"]
+        self.assertIn("{content_id}", mobile_input["description"])
+        self.assertIn("{media_type}", mobile_input["description"])
+
+        variables = next(
+            action["variables"]
+            for action in self.blueprint["actions"]
+            if "variables" in action
+            and "mobile_click_url" in action["variables"]
+        )
+        self.assertIn("{content_id}", variables["mobile_click_url"])
+        self.assertIn("{media_type}", variables["mobile_click_url"])
+
+    def test_tv_position_is_exposed_and_passed_to_service(self):
+        position_input = self.blueprint["blueprint"]["input"]["tv_position"]
+        self.assertEqual(position_input["default"], "bottom-right")
+        self.assertEqual(
+            position_input["selector"]["select"]["options"],
+            ["bottom-right", "bottom-left", "top-right", "top-left", "center"],
+        )
+
+        tv_action = next(
+            choice["sequence"][0]
+            for action in self.blueprint["actions"]
+            for choice in action.get("choose", [])
+            if choice.get("sequence")
+            and choice["sequence"][0].get("action") == "silo.send_tv_notification"
+        )
+        self.assertEqual(tv_action["data"]["position"], "{{ tv_position }}")
 
     def test_tv_action_has_developer_tools_metadata(self):
         component_dir = (
@@ -71,6 +105,8 @@ class EventNotificationBlueprintTests(unittest.TestCase):
         self.assertIn("entity_id", action["fields"])
         self.assertIn("title", action["fields"])
         self.assertIn("message", action["fields"])
+        self.assertIn("position", action["fields"])
+        self.assertEqual(action["fields"]["position"]["default"], "bottom-right")
         self.assertEqual(
             action["fields"]["entity_id"]["selector"]["entity"]["domain"],
             "notify",
@@ -94,6 +130,7 @@ class EventNotificationBlueprintTests(unittest.TestCase):
             action = metadata["services"]["send_tv_notification"]
             self.assertEqual(action["name"], "Send TV notification")
             self.assertIn("entity_id", action["fields"])
+            self.assertIn("position", action["fields"])
 
 
 if __name__ == "__main__":

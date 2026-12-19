@@ -65,3 +65,15 @@ send_tv_notification:
           max: 100
           unit_of_measurement: "%"
           mode: slider
+    position:
+      name: Position
+      description: Screen location for the TV notification popup.
+      default: bottom-right
+      selector:
+        select:
+          options:
+            - bottom-right
+            - bottom-left
+            - top-right
+            - top-left
+            - center

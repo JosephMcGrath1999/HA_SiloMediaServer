@@ -93,6 +93,10 @@
         "transparency": {
           "name": "Transparency",
           "description": "Background transparency percentage."
+        },
+        "position": {
+          "name": "Position",
+          "description": "Screen location for the TV notification popup."
         }
       }
     }

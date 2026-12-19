@@ -48,6 +48,7 @@ You can also copy [the blueprint YAML](./event_notifications.yaml) into
 | Silo Events entity | The Silo Events entity whose realtime or polling-fallback events trigger notifications. |
 | Events to notify about | One or more Silo event types to handle. The default includes media added, request fulfilled, and episode available. |
 | Mobile notification destinations | One or more Android Home Assistant Companion App notify entities. Leave empty to disable mobile notifications. |
+| Mobile notification item URL | Optional Silo item URL template opened on tap. Use `{content_id}` and `{media_type}` placeholders. |
 | Attach poster artwork | Adds a poster image to supported mobile and TV notifications. |
 | Mobile notification channel | Android notification channel name. |
 | Mobile notification group prefix | Prefix used for separate Android notification groups for movies and TV. |
@@ -57,6 +58,7 @@ You can also copy [the blueprint YAML](./event_notifications.yaml) into
 | TV notification background colour | Background colour used for Android TV / Fire TV notifications. |
 | TV notification font size | Font size used for Android TV / Fire TV notifications. |
 | TV notification transparency | Background transparency used for Android TV / Fire TV notifications. |
+| TV notification position | Screen location for the popup: bottom-right, bottom-left, top-right, top-left, or center. |
 | Custom notification title | Optional title that replaces the automatically generated title. |
 | Custom notification message | Optional message that replaces the automatically generated message. |
 
@@ -95,8 +97,13 @@ notifications.
   notification groups.
 - The mobile notification includes poster artwork when the selected event has
   one and **Attach poster artwork** is enabled.
+- Mobile notifications open the configured item URL when tapped. The URL must
+  match a route on your Silo server or app; an installed app opens it only if
+  that app supports claiming the link.
 - TV notifications use the configured background colour, font size, and
-  transparency. They include poster artwork when available.
+  transparency and popup position. They include poster artwork when available.
+  Position is supported by the native NFAndroidTV action; notify integrations
+  used as fallbacks may ignore it.
 - TV poster downloads are written temporarily to Home Assistant's configured
   local media source and removed after the notification action completes. No
   Downloader integration or extra directory input is required. If the poster

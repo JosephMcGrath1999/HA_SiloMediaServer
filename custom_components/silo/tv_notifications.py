@@ -68,6 +68,7 @@ async def _async_send_native(
         "background_color": data["background_color"],
         "fontsize": data["fontsize"],
         "transparency": f"{data['transparency']}%",
+        "position": data.get("position", "bottom-right"),
     }
     if artwork is not None:
         path, media_type, source_id = artwork
@@ -106,6 +107,7 @@ async def _async_send_legacy_or_generic(
             "color": data["background_color"],
             "fontsize": data["fontsize"],
             "transparency": data["transparency"],
+            "position": data.get("position", "bottom-right"),
         }
         if artwork is not None:
             artwork_path = str(artwork[0])

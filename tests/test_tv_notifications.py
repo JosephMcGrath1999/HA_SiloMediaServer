@@ -170,6 +170,20 @@ class TVNotificationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(services.calls[0][0:2], ("notify", "send_message"))
             self.assertNotIn("image", services.calls[0][2])
 
+    async def test_native_notification_uses_configured_position(self):
+        with tempfile.TemporaryDirectory() as directory:
+            hass, services = _fake_hass(Path(directory))
+            session = FakeSession(FakeResponse(_JPEG))
+
+            with patch.object(
+                tv_notifications, "async_get_clientsession", return_value=session
+            ):
+                await tv_notifications.async_send_tv_notification(
+                    hass, _service_call(attach_poster=False, position="top-left")
+                )
+
+            self.assertEqual(services.calls[0][2]["position"], "top-left")
+
     async def test_poster_is_unique_for_concurrent_calls_and_removed_after_send(self):
         with tempfile.TemporaryDirectory() as directory:
             media_root = Path(directory)

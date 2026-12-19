@@ -60,6 +60,16 @@ blueprint:
           integration: mobile_app
           multiple: true
 
+    mobile_click_url:
+      name: Mobile notification item URL
+      description: >
+        Optional URL template opened when a mobile notification is tapped.
+        Use {content_id} for the event media ID and {media_type} for its type.
+        Configure a Silo item URL supported by your server or app.
+      default: ""
+      selector:
+        text:
+
     attach_poster:
       name: Attach poster artwork
       default: true
@@ -146,6 +156,18 @@ blueprint:
             - label: Fully transparent
               value: "100%"
 
+    tv_position:
+      name: TV notification position
+      default: bottom-right
+      selector:
+        select:
+          options:
+            - bottom-right
+            - bottom-left
+            - top-right
+            - top-left
+            - center
+
     custom_title:
       name: Custom notification title
       description: Leave empty to use the automatically generated title.
@@ -191,6 +213,7 @@ actions:
 
       attach_poster: !input attach_poster
       mobile_notify_targets: !input mobile_notify_targets
+      mobile_click_url_template: !input mobile_click_url
       tv_notify_target: !input tv_notify_target
 
       notification_channel: !input notification_channel
@@ -203,6 +226,7 @@ actions:
       tv_background_colour: !input tv_background_colour
       tv_fontsize: !input tv_fontsize
       tv_transparency: !input tv_transparency
+      tv_position: !input tv_position
 
   # --------------------------------------------------
   # 2. Prepare media information
@@ -221,6 +245,14 @@ actions:
       season_number: "{{ raw_season_number | int(0) }}"
 
       episode_number: "{{ raw_episode_number | int(0) }}"
+
+      mobile_click_url: >-
+        {% set content_id = trigger.to_state.attributes.get('content_id', '') %}
+        {% if mobile_click_url_template | trim and content_id %}
+          {{ mobile_click_url_template | trim
+             | replace('{content_id}', content_id | string | urlencode)
+             | replace('{media_type}', raw_media_type | urlencode) }}
+        {% endif %}
 
       episode_code: >-
         {% if raw_season_number not in [none, ''] and raw_episode_number not in [none, ''] %}
@@ -457,6 +489,8 @@ actions:
                       notification_icon: "{{ notification_icon }}"
                       notification_icon_color: "{{ notification_colour }}"
                       color: "{{ notification_colour }}"
+                      url: "{{ mobile_click_url }}"
+                      clickAction: "{{ mobile_click_url }}"
                       image: "{{ poster_url | trim }}"
           default:
             - action: "{{ repeat.item }}"
@@ -469,6 +503,8 @@ actions:
                   notification_icon: "{{ notification_icon }}"
                   notification_icon_color: "{{ notification_colour }}"
                   color: "{{ notification_colour }}"
+                  url: "{{ mobile_click_url }}"
+                  clickAction: "{{ mobile_click_url }}"
 
   # --------------------------------------------------
   # 7. Send Android TV / Fire TV notification
@@ -489,6 +525,7 @@ actions:
               background_color: "{{ tv_background_colour }}"
               fontsize: "{{ tv_fontsize }}"
               transparency: "{{ tv_transparency | int }}"
+              position: "{{ tv_position }}"
 
 mode: queued
 max: 10
