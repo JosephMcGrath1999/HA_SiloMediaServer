@@ -96,6 +96,19 @@ class EventNotificationBlueprintTests(unittest.TestCase):
         )
         self.assertEqual(tv_action["data"]["position"], "{{ tv_position }}")
 
+        integration_init = (
+            Path(__file__).parent.parent
+            / "custom_components"
+            / "silo"
+            / "__init__.py"
+        )
+        with integration_init.open(encoding="utf-8") as init_file:
+            service_schema = init_file.read()
+        self.assertIn(
+            'vol.Optional("position", default="bottom-right")',
+            service_schema,
+        )
+
     def test_tv_transparency_uses_nfandroidtv_supported_values(self):
         transparency_input = self.blueprint["blueprint"]["input"]["tv_transparency"]
         self.assertEqual(transparency_input["default"], 0)

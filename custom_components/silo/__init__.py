@@ -39,6 +39,9 @@ TV_NOTIFICATION_SCHEMA = vol.Schema(
         vol.Required("transparency"): vol.All(
             vol.Coerce(int), vol.Range(min=0, max=100)
         ),
+        vol.Optional("position", default="bottom-right"): vol.In(
+            ["bottom-right", "bottom-left", "top-right", "top-left", "center"]
+        ),
     }
 )
 
