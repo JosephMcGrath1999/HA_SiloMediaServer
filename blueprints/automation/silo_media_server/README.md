@@ -57,7 +57,7 @@ You can also copy [the blueprint YAML](./event_notifications.yaml) into
 | TV notification destinations | One or more `notify` entities, such as `notify.living_room_tv`. |
 | TV notification background colour | Background colour used for Android TV / Fire TV notifications. |
 | TV notification font size | Font size used for Android TV / Fire TV notifications. |
-| TV notification transparency | Background transparency used for Android TV / Fire TV notifications. |
+| TV notification transparency | Background transparency: 0%, 25%, 50%, 75%, or 100% (the values supported by NFAndroidTV). |
 | TV notification position | Screen location for the popup: bottom-right, bottom-left, top-right, top-left, or center. |
 | Custom notification title | Optional title that replaces the automatically generated title. |
 | Custom notification message | Optional message that replaces the automatically generated message. |

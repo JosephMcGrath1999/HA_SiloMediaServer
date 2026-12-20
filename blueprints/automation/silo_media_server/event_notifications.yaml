@@ -141,20 +141,20 @@ blueprint:
 
     tv_transparency:
       name: TV notification transparency
-      default: "0"
+      default: 0
       selector:
         select:
           options:
             - label: Opaque
-              value: "0%"
+              value: "0"
             - label: 25%
-              value: "25%"
+              value: "25"
             - label: 50%
-              value: "50%"
+              value: "50"
             - label: 75%
-              value: "75%"
+              value: "75"
             - label: Fully transparent
-              value: "100%"
+              value: "100"
 
     tv_position:
       name: TV notification position
@@ -526,7 +526,7 @@ actions:
               attach_poster: "{{ attach_poster }}"
               background_color: "{{ tv_background_colour }}"
               fontsize: "{{ tv_fontsize }}"
-              transparency: "{{ tv_transparency | int }}"
+              transparency: "{{ tv_transparency | int(0) }}"
               position: "{{ tv_position }}"
 
 mode: queued

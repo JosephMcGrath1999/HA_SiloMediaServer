@@ -96,6 +96,29 @@ class EventNotificationBlueprintTests(unittest.TestCase):
         )
         self.assertEqual(tv_action["data"]["position"], "{{ tv_position }}")
 
+    def test_tv_transparency_uses_nfandroidtv_supported_values(self):
+        transparency_input = self.blueprint["blueprint"]["input"]["tv_transparency"]
+        self.assertEqual(transparency_input["default"], 0)
+        self.assertEqual(
+            [
+                option["value"]
+                for option in transparency_input["selector"]["select"]["options"]
+            ],
+            ["0", "25", "50", "75", "100"],
+        )
+
+        tv_action = next(
+            choice["sequence"][0]
+            for action in self.blueprint["actions"]
+            for choice in action.get("choose", [])
+            if choice.get("sequence")
+            and choice["sequence"][0].get("action") == "silo.send_tv_notification"
+        )
+        self.assertEqual(
+            tv_action["data"]["transparency"],
+            "{{ tv_transparency | int(0) }}",
+        )
+
     def test_tv_action_has_developer_tools_metadata(self):
         component_dir = (
             Path(__file__).parent.parent / "custom_components" / "silo"
